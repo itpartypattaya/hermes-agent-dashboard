@@ -697,18 +697,20 @@ class TheBackend(Case):
 
     def test_the_defaults_of_hermes_reach_the_page(self):
         """They are read in the process of Hermes, from a module it keeps for plugins; the build has only what it is handed."""
-        (self.home / "config.yaml").write_text("compression:\n  threshold: 0.28\n", encoding="utf-8")
+        (self.home / "config.yaml").write_text('{"compression": {"threshold": 0.28}}', encoding="utf-8")
         for core, said in (({"compression": {"threshold": 0.5}, "odd": {1: Path("x")}}, True), (None, False)):
             config = types.ModuleType("hermes_cli.config")
             if core:
                 config.DEFAULT_CONFIG = core
-            with mock.patch.dict(sys.modules, {"hermes_cli": types.ModuleType("hermes_cli"), "hermes_cli.config": config}):
+            # JSON is YAML too, and the machine of the test need not have a library for the other
+            with self.subTest(said), only_library(self.home / f"library{said}", "yaml", "import json\nsafe_load = json.loads\n"), \
+                    mock.patch.dict(sys.modules, {"hermes_cli": types.ModuleType("hermes_cli"), "hermes_cli.config": config}):
                 self.rebuild()
                 self.assertEqual(self.finished()["error"], "")
-            html = self.get("/page/{name}", name="index")["html"]
-            self.assertIn("0.28", html)
-            self.assertEqual("<td class=\"cfd\"><bdi>0.5</bdi></td>" in html, said)
-            self.assertEqual("did not tell its defaults" in html, not said)
+                html = self.get("/page/{name}", name="index")["html"]
+                self.assertIn("0.28", html)
+                self.assertEqual("<td class=\"cfd\"><bdi>0.5</bdi></td>" in html, said)
+                self.assertEqual("did not tell its defaults" in html, not said)
 
     def test_the_build_runs_the_engine_of_the_plugin(self):
         """Python looks into the current folder first: a gateway started next to another hermes_dashboard, or a stray json.py, ran that."""
