@@ -1597,8 +1597,6 @@
   "whose skills are shown, nightly review on the map": "wessen Skills gezeigt werden, nächtliche Durchsicht auf der Karte",
   "{p}: no price": "{p}: kein Preis",
   "this list has been changed in the file while the page was open. Open the page again and repeat the change.": "diese Liste wurde in der Datei geändert, während die Seite geöffnet war. Öffnen Sie die Seite neu und wiederholen Sie die Änderung.",
-  "<b>{n}</b> setting|<b>{n}</b> settings": "<b>{n}</b> Einstellung|<b>{n}</b> Einstellungen",
-  "<b>{n}</b> shown without its content|<b>{n}</b> shown without their content": "<b>{n}</b> ohne Inhalt gezeigt|<b>{n}</b> ohne Inhalt gezeigt",
   "Display": "Anzeige",
   "Hermes itself may read it: hermes config check says whether it is in order.": "Hermes selbst kann sie vielleicht lesen: hermes config check sagt, ob sie in Ordnung ist.",
   "How the agent works": "Wie der Agent arbeitet",
@@ -1779,5 +1777,18 @@
   "{n} of {m}": "{n} von {m}",
   "The first request here is of {d}.": "Die erste Anfrage hier ist vom {d}.",
   "Chats deleted in Hermes before {d} are not counted.": "Chats, die vor dem {d} in Hermes gelöscht wurden, sind nicht mitgezählt.",
-  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "Jeder Schritt des Agenten mit einem Tool ist eine Anfrage, auch in geplanten Jobs und bei Subagenten. Was der Agent in Gruppen nur mitgelesen hat, zählt nicht, Hilfsanfragen ebenso wenig."
+  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "Jeder Schritt des Agenten mit einem Tool ist eine Anfrage, auch in geplanten Jobs und bei Subagenten. Was der Agent in Gruppen nur mitgelesen hat, zählt nicht, Hilfsanfragen ebenso wenig.",
+  "Added": "Hinzugefügt",
+  "Changed": "Geändert",
+  "Default of Hermes": "Standard in Hermes",
+  "Everything": "Alles",
+  "Hermes has no default for these: they belong to plugins and servers, or were written by hand.": "Für diese hat Hermes keinen Standardwert: Sie gehören zu Plugins und Servern oder wurden von Hand eingetragen.",
+  "This Hermes did not tell its defaults, so everything that is set is shown.": "Dieses Hermes hat seine Standardwerte nicht mitgeteilt, daher wird alles gezeigt, was eingestellt ist.",
+  "What is set on this agent, and what Hermes does by itself. What is not in config.yaml runs on the defaults of Hermes.": "Was bei diesem Agenten eingestellt ist und was Hermes von sich aus tut. Was nicht in der config.yaml steht, läuft mit den Standardwerten von Hermes.",
+  "Which settings to show": "Welche Einstellungen gezeigt werden",
+  "the same": "gleich",
+  "{n} of {all}": "{n} von {all}",
+  "{n} setting|{n} settings": "{n} Einstellung|{n} Einstellungen",
+  "{n} side job|{n} side jobs": "{n} Nebenaufgabe|{n} Nebenaufgaben",
+  "nothing set": "nichts gesetzt"
 }

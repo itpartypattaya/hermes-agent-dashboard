@@ -1693,8 +1693,6 @@
   "whose skills are shown, nightly review on the map": "显示哪些技能、地图上的夜间审查",
   "{p}: no price": "{p}：没有价格",
   "this list has been changed in the file while the page was open. Open the page again and repeat the change.": "页面打开期间，文件中的这个列表已被修改。请重新打开页面后再改一次。",
-  "<b>{n}</b> setting|<b>{n}</b> settings": "<b>{n}</b> 项设置",
-  "<b>{n}</b> shown without its content|<b>{n}</b> shown without their content": "其中 <b>{n}</b> 项不显示内容",
   "Display": "显示",
   "Hermes itself may read it: hermes config check says whether it is in order.": "Hermes 本身也许能读取它：用 hermes config check 命令可以检查文件是否正常。",
   "How the agent works": "智能体如何工作",
@@ -1812,5 +1810,18 @@
   "{n} of {m}": "{n} / {m}",
   "The first request here is of {d}.": "这里最早的请求是 {d}。",
   "Chats deleted in Hermes before {d} are not counted.": "{d} 之前在 Hermes 中删除的聊天不计入。",
-  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "智能体每次使用工具的步骤都算一次请求，定时任务和子智能体的也算。智能体在群组中只是读到的内容不计入，辅助请求也不计入。"
+  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "智能体每次使用工具的步骤都算一次请求，定时任务和子智能体的也算。智能体在群组中只是读到的内容不计入，辅助请求也不计入。",
+  "Added": "新增",
+  "Changed": "已更改",
+  "Default of Hermes": "Hermes 默认值",
+  "Everything": "全部",
+  "Hermes has no default for these: they belong to plugins and servers, or were written by hand.": "Hermes 对这些设置没有默认值：它们属于插件和服务器，或是手动写入的。",
+  "This Hermes did not tell its defaults, so everything that is set is shown.": "此 Hermes 未提供默认值，因此显示所有已设置的项目。",
+  "What is set on this agent, and what Hermes does by itself. What is not in config.yaml runs on the defaults of Hermes.": "此智能体的设置，以及 Hermes 自身的默认行为。config.yaml 中没有的项目使用 Hermes 的默认值。",
+  "Which settings to show": "显示哪些设置",
+  "the same": "相同",
+  "{n} of {all}": "{all} 项中的 {n} 项",
+  "{n} setting|{n} settings": "{n} 项设置",
+  "{n} side job|{n} side jobs": "{n} 项辅助任务",
+  "nothing set": "未设置"
 }

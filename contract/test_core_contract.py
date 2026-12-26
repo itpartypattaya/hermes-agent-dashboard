@@ -212,7 +212,7 @@ class CoreWrittenHome(unittest.TestCase):
         memory = dashboard_build.memory_facts(self.cfg)
         self.assertEqual((memory["MEMLIM"], memory["USERLIM"]), (3000, 1500))
         # the Config view inside Hermes says "what is not here runs on the defaults": the core must go on leaving them out of the file
-        found = {name: value for _group, name, value, _left_out in gen_settings_file.rows(gen_connectors.load_yaml_config())}
+        found = {row.name: row.value for row in gen_settings_file.rows(gen_connectors.load_yaml_config())}
         self.assertEqual((found["model.default"], found["memory.memory_char_limit"]), ("stub-model", "3000"))
         self.assertLess(len(found), 30, sorted(found))
         stored = (self.home / "memories" / "MEMORY.md").read_text(encoding="utf-8")
@@ -231,6 +231,15 @@ class CoreWrittenHome(unittest.TestCase):
         from hermes_cli.config import DEFAULT_CONFIG
         for key, value in gen_memory.CORE_LIMITS.items():
             self.assertEqual(DEFAULT_CONFIG["memory"][key], value)
+
+    def test_the_defaults_can_be_compared_with_the_file(self):
+        """The Config page inside Hermes: the plugin hands DEFAULT_CONFIG over as JSON, and the file is held against it."""
+        from hermes_cli.config import DEFAULT_CONFIG
+        defaults = json.loads(json.dumps(DEFAULT_CONFIG, default=str))
+        self.assertEqual({row.state for row in gen_settings_file.rows(defaults, defaults)}, {"same"}, "Hermes as it comes has no changes")
+        own = {"model": {"default": "stub-model"}, "fallback_providers": [{"provider": "x", "model": "y"}], "compression": {"threshold": 0.11}, "agent": {"max_turns": 7}}
+        self.assertEqual({row.name: row.state for row in gen_settings_file.rows(own, defaults)},
+                         dict.fromkeys(("model.default", "fallback_providers.1.provider", "fallback_providers.1.model", "compression.threshold", "agent.max_turns"), "changed"))
 
     def test_times_are_epoch_seconds(self):
         # Every window ("7 days", "30 days", the daily chart) compares these with strftime('%s', …): a text

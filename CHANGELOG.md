@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Config inside Hermes opens on what was changed, with the default of Hermes beside it.** The page
+  showed `config.yaml` as one long list: on a real agent 572 lines, and half of them say the same as the defaults. Now there are three lists, changed, added and
+  everything; sections fold, a chain of reserve models and the side jobs that go to one model are one line each, and a search looks through everything.
+- Less is hidden without need: values that are the defaults of Hermes, sections it ships itself, the toolsets of each messenger, modes such as `voice_chat_mode`.
+- The defaults come from the Hermes that shows the page. One that does not tell them gets the full list as before, and the page says so. Hermes has to
+  be restarted after the update of the plugin, as after any other.
+
 ## v0.18.1 — 2026-12-27
 
 **A forgotten fact leaves every page, and the layout holds in all nine languages.**
