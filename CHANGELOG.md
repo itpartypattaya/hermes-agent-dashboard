@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Inside Hermes the red line that says which model answers no longer touches what is under it, on any tab.
+
 ## v0.19.0 — 2026-12-27
 
 **Config inside Hermes says what was changed.**
