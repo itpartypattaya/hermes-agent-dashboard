@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.20.0 — 2026-12-27
 
 **Config inside Hermes says what a setting does.**
 
