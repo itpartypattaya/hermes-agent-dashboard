@@ -8,7 +8,7 @@ quota, what it remembers, what failed, and what to change. Read-only: it changes
 - **Memory**: how full the notes are, what the memory did, the rules the agent is given
 - **Memory map**, with the Holographic memory plugin: the facts themselves, what the agent remembers, who said it, what argues with what
 - **Automation**: every cron job, when it runs and what it costs
-- **Config**: what was changed in `config.yaml` and the default of Hermes beside it, then what was added and everything else, by subject and with a search; keys, ids, people and texts are not shown
+- **Config**: what was changed in `config.yaml` with the default of Hermes beside it and, for about a hundred settings, a sentence on what it does; then what was added and everything else, by subject and with a search; keys, ids, people and texts are not shown
 - **Capability map**: connectors, plugins, channels, memory and skills: what works, what is on or off, what is missing or not installed, and what cannot be told without
   opening the files with keys
 

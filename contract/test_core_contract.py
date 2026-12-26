@@ -241,6 +241,29 @@ class CoreWrittenHome(unittest.TestCase):
         self.assertEqual({row.name: row.state for row in gen_settings_file.rows(own, defaults)},
                          dict.fromkeys(("model.default", "fallback_providers.1.provider", "fallback_providers.1.model", "compression.threshold", "agent.max_turns"), "changed"))
 
+    def test_every_explained_setting_is_still_there(self):
+        """A sentence about a setting Hermes has renamed or dropped explains nothing. The page itself says which those are: it calls them added."""
+        from hermes_cli.config import DEFAULT_CONFIG
+
+        def tree(names):
+            out: dict = {}
+            for name in names:
+                *way, last = name.split(".")
+                at = out
+                for part in way:
+                    at = at.setdefault(part, {})
+                at[last] = "x"
+            return out
+        with_default = set(setting_notes.notes()) - setting_notes.NO_DEFAULT_KNOWN
+        found = {row.name: row.state for row in gen_settings_file.rows(tree(with_default), DEFAULT_CONFIG)}
+        self.assertEqual(set(found), with_default)
+        self.assertEqual([name for name, state in found.items() if state == "added"], [])
+        for name in setting_notes.NO_DEFAULT_KNOWN:         # one that has a default by now belongs to the check above
+            at = DEFAULT_CONFIG
+            for part in name.split("."):
+                at = at.get(part) if isinstance(at, dict) else None
+            self.assertIsNone(at, name)
+
     def test_times_are_epoch_seconds(self):
         # Every window ("7 days", "30 days", the daily chart) compares these with strftime('%s', …): a text
         # timestamp would pass every window, so a week would silently count the whole history.

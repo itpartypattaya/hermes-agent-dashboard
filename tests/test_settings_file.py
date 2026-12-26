@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from hermes_dashboard import build, embedded, gen_connectors, gen_settings_file  # noqa: E402
+from hermes_dashboard import build, embedded, gen_connectors, gen_settings_file, i18n, setting_notes  # noqa: E402
 from hermes_dashboard.i18n import set_lang  # noqa: E402
 from test_plugin_mode import Case  # noqa: E402
 
@@ -305,6 +305,47 @@ class TheView(Case):
         opened = re.findall(r'<details class="cfsec"[^>]*?( open)?>', self.view(json.dumps(many), defaults=DEFAULTS))
         self.assertEqual(opened, [" open", ""])
 
+    def why(self, view: str) -> dict:
+        """{the setting: the sentence under its name, "" if there is none}"""
+        found = {}
+        for row in re.findall(r'<tr class="cfrow.*?</tr>', view, re.S):
+            name = markup.unescape(re.sub(r"<[^>]+>", "", re.search(r'<code class="cfk">.*?</code>', row).group(0)))
+            said = re.search(r'<span class="cfwhy">(.*?)</span>', row)
+            found[name] = markup.unescape(said.group(1)) if said else ""
+        return found
+
+    def test_a_setting_says_what_it_does(self):
+        """Whoever does not know the documentation by heart reads what compression.threshold is, in the language of Hermes."""
+        for lang, word in (("", "compressed"), ("ru", "сжим"), ("ja", "圧縮")):
+            self.assertIn(word, self.why(self.view(json.dumps(self.CHANGED), lang, DEFAULTS))["compression.threshold"])
+
+    def test_it_says_so_without_the_defaults_too(self):
+        self.assertIn("compressed", self.why(self.view(json.dumps(self.CHANGED)))["compression.threshold"])
+
+    def test_what_hermes_does_not_know_is_not_explained(self):
+        """A plugin may call a setting what it likes, and a hidden name must not be given away by a sentence about it."""
+        why = self.why(self.view(json.dumps({"agent": {"tone": "calm"}, "plugins": {"entries": {"notes": {"settings": {"threshold": 3}}}},
+                                             "mcp_servers": {"notes": {"enabled": True}}, "telegram": {"extra": {"rich_messages": True, str(PERSON): {"enabled": True}}}}), defaults=DEFAULTS))
+        self.assertEqual({name for name, said in why.items() if said}, {"telegram.extra.rich_messages"})
+
+    def test_a_chain_of_reserves_is_explained_once(self):
+        one = {"provider": "anthropic", "model": "claude-sonnet-5", "key_env": "MY_KEY_NAME"}
+        why = self.why(self.view(json.dumps({"fallback_providers": [one, one]}), defaults=DEFAULTS))
+        self.assertEqual([name for name, said in why.items() if said], ["fallback_providers"])
+        why = self.why(self.view(json.dumps({"fallback_providers": [one]}), defaults=DEFAULTS))
+        self.assertEqual([name for name, said in why.items() if said], ["fallback_providers.1.model"], "a single reserve has no line above it")
+
+    def test_every_side_job_says_what_it_is(self):
+        jobs = {task: {"provider": "openai-codex", "model": "gpt-5.6-terra"} for task in ("vision", "title_generation")}
+        why = self.why(self.view(json.dumps({"auxiliary": jobs}), defaults=DEFAULTS))
+        self.assertEqual([name for name, said in why.items() if said], ["auxiliary.*", "auxiliary.vision.model", "auxiliary.title_generation.model"])
+
+    def test_the_sentence_has_the_marks_of_its_language(self):
+        """The section is left as it is for the sake of the values; the sentences are text."""
+        for lang in ("fr", "ar"):
+            why = self.why(self.view(json.dumps({"compression": {"target_ratio": 0.3}}), lang, DEFAULTS))["compression.target_ratio"]
+            self.assertRegex(why, "\u202f;" if lang == "fr" else "\u2066compression\\.tail_mode")
+
     def test_a_secret_is_on_no_page_and_not_in_the_log(self):
         """All of it in one file, as if the owner had made every mistake at once. The capability map is made from the same file."""
         def add(into, more):
@@ -370,6 +411,33 @@ class TheView(Case):
     def test_a_separate_installation_has_the_view_it_had(self):
         with mock.patch.object(gen_settings_file, "view", side_effect=AssertionError("not here")):
             self.assertIn('id="v-cfg"', build.config_map_html(build.Config({"paths": {"venv_python": ""}}), "en"))
+
+
+class Sentences(unittest.TestCase):
+    """The sentences themselves (setting_notes.py)."""
+
+    def table(self, lang="en"):
+        set_lang(lang)
+        self.addCleanup(set_lang, "en")
+        return setting_notes.notes()
+
+    def test_they_fit_under_a_name(self):
+        """Not the measure of a good sentence, only the end of what the page can take: about three lines in the first column."""
+        for lang in i18n.available():
+            most = 110 if lang in ("ja", "zh", "zh-hant") else 180
+            self.assertEqual([(name, len(said)) for name, said in self.table(lang).items() if len(said) > most], [], lang)
+
+    def test_they_repeat_no_number_of_hermes(self):
+        """A default stands beside the sentence and changes with Hermes; a number in the sentence would go on saying the old one."""
+        self.assertEqual([said for said in self.table().values() if re.search(r"\d", said)], [])
+
+    def test_a_condition_names_a_setting_that_is_there(self):
+        """"Only if streaming.enabled is on": the reader looks for that name on the same page. No translation may lose or change it."""
+        for lang in i18n.available():
+            for (name, said), english in zip(self.table(lang).items(), self.table().values()):
+                named = re.findall(r"[a-z_]+(?:\.[a-z_]+)+", english)
+                self.assertEqual(re.findall(r"[a-z_]+(?:\.[a-z_]+)+", said), named, (lang, name))
+                self.assertLessEqual(set(named), set(self.table()), name)
 
 
 if __name__ == "__main__":
