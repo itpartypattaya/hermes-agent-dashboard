@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.19.0 — 2026-12-27
+
+**Config inside Hermes says what was changed.**
 
 - **Config inside Hermes opens on what was changed, with the default of Hermes beside it.** The page
   showed `config.yaml` as one long list: on a real agent 572 lines, and half of them say the same as the defaults. Now there are three lists, changed, added and
@@ -8,6 +10,9 @@
 - Less is hidden without need: values that are the defaults of Hermes, sections it ships itself, the toolsets of each messenger, modes such as `voice_chat_mode`.
 - The defaults come from the Hermes that shows the page. One that does not tell them gets the full list as before, and the page says so. Hermes has to
   be restarted after the update of the plugin, as after any other.
+- **The older web panel, `hermes dashboard`, no longer has a tab of the plugin** that could only say its script was not found. The pages are in Desktop and the Webapp.
+- The README of the plugin names the two short texts the page shows besides numbers and names, the error of a failed cron job and the reason a key was
+  refused, and says what the commands of Hermes which it runs can write.
 
 ## v0.18.1 — 2026-12-27
 

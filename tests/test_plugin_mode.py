@@ -884,6 +884,9 @@ class TheTree(unittest.TestCase):
                         continue
                     self.assertNotIn(module.split(".")[0], ("hermes_cli", "agent", "gateway", "tools", "hermes_state"), name)
         self.assertNotIn("hermes_dashboard/settings.py", tree)
+        # `hermes dashboard`, the older web panel, makes a tab of every manifest and loads its script; the pages are in Desktop and the Webapp
+        panel = json.loads(tree["dashboard/manifest.json"])
+        self.assertTrue(panel.get("tab", {}).get("hidden") is True or "dashboard/" + panel.get("entry", "dist/index.js") in tree, "a tab with nothing but an error in it")
         for picture in (ROOT / "plugin" / "screenshots").iterdir():
             self.assertEqual(tree["screenshots/" + picture.name], picture.read_bytes(), "a picture has no line endings to put right")
         readme = tree["README.md"].decode("utf-8")
