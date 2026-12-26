@@ -18,9 +18,10 @@ from typing import NamedTuple
 
 from .common import esc, home
 from .config import Config
-from .i18n import _, pl
+from .i18n import _, pl, punctuate
 from .read_yaml import read_yaml
 from .render import script_tag, view_head
+from .setting_notes import notes
 
 MOST = 1000             # rows; more is not a page to read, and the frame of Hermes has a limit
 DEEPEST = 8
@@ -340,40 +341,64 @@ STATES = ("changed", "added", "all")
 JS = """(function(){
   var root = document.getElementById("cfall"), q = document.getElementById("cfq"), empty = document.getElementById("cfempty"), before = null;
   function all(what, where){ return [].slice.call((where || root).querySelectorAll(what)); }
+  /* as one types it: without accents, the dots of a Russian letter, the vowel signs of Arabic, the marks that hold a name together
+     there, and the narrow spaces and the curly apostrophe of French */
+  function plain(text){
+    return text.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f\\u0640\\u064b-\\u065f\\u2066-\\u2069]/g, "")
+      .replace(/[\\u00a0\\u202f]/g, " ").replace(/[\\u2019\\u02bc]/g, "'");
+  }
+  /* whether a group is open is said by its button too */
+  function told(group){
+    var b = group.querySelector(".cfhd button");
+    if(b) b.setAttribute("aria-expanded", String(group.classList.contains("open") || group.classList.contains("found")));
+  }
   function show(state){
     if(!root.dataset.show) return;
     root.dataset.show = state;
     all("button[data-show]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.show === state)); });
   }
   function find(){
-    var needle = q.value.trim().toLowerCase(), any = !needle, secs = all(".cfsec");
+    var needle = plain(q.value).trim(), any = !needle, secs = all(".cfsec"), groups = all("tbody");
     /* a search goes through everything, whatever was chosen, and leaves the page as it was */
-    if(needle && !before){ before = {show: root.dataset.show, open: secs.map(function(s){ return s.open; })}; show("all"); }
+    if(needle && !before){ before = {show: root.dataset.show, open: secs.map(function(s){ return s.open; }),
+      groups: groups.map(function(t){ return t.classList.contains("open"); })}; show("all"); }
     secs.forEach(function(s, i){
       var shown = false;
       all("tbody", s).forEach(function(t){
         var inner = false;
         all(".cfrow", t).reverse().forEach(function(r){
-          var ok = !needle || r.textContent.toLowerCase().indexOf(needle) >= 0 || (inner && r.classList.contains("cfhd"));
+          var ok = !needle || plain(r.textContent).indexOf(needle) >= 0;
+          if(needle && r.classList.contains("cfhd")){
+            /* the line above says it itself: the group is what was looked for, and all of it stays there to be opened */
+            if(ok){ inner = false; all(".cfin", t).forEach(function(one){ one.classList.remove("miss"); }); }
+            else ok = inner;
+          }
           r.classList.toggle("miss", !ok);
           if(ok && needle && r.classList.contains("cfin")) inner = true;
           shown = shown || ok;
         });
         t.classList.toggle("found", inner);
+        told(t);
       });
       s.classList.toggle("miss", !shown);
       if(needle) s.open = shown; else if(before) s.open = before.open[i];
       any = any || shown;
     });
-    if(!needle && before){ show(before.show); before = null; }
+    if(!needle && before){
+      groups.forEach(function(t, i){ t.classList.toggle("open", before.groups[i]); told(t); });
+      show(before.show); before = null;
+    }
     empty.style.display = any ? "none" : "block";
   }
   q.addEventListener("input", find);
   root.addEventListener("click", function(e){
     var b = e.target.closest("button");
     if(!b) return;
-    if(b.dataset.show){ q.value = ""; find(); show(b.dataset.show); }
-    else b.setAttribute("aria-expanded", String(b.closest("tbody").classList.toggle("open")));
+    if(b.dataset.show){ q.value = ""; find(); show(b.dataset.show); return; }
+    var t = b.closest("tbody"), open = t.classList.contains("open") || t.classList.contains("found");
+    t.classList.remove("found");
+    t.classList.toggle("open", !open);
+    told(t);
   });
 })();"""
 
@@ -398,24 +423,30 @@ def _setting(name: str) -> str:
     return f'<code class="cfk"><bdi><span>{esc(way + dot)}</span>{esc(last)}</bdi></code>'
 
 
-def _line(row: Row, kind: str = "") -> str:
+def _why(said: str) -> str:
+    """The sentence under a name. The marks of its language are put here: the page leaves this section as it is, for the values."""
+    return punctuate(f'<span class="cfwhy">{esc(said)}</span>') if said else ""
+
+
+def _line(row: Row, said: str, kind: str = "") -> str:
     beside = {"changed": f"<bdi>{esc(row.default)}</bdi>", "added": "—", "same": _("the same")}
-    return (f'<tr class="cfrow{kind}" data-s="{row.state}"><td>{_setting(row.name)}</td><td class="cfv{" out" if row.left_out else ""}"><bdi>{esc(row.value)}</bdi></td>'
+    return (f'<tr class="cfrow{kind}" data-s="{row.state}"><td>{_setting(row.name)}{_why(said)}</td><td class="cfv{" out" if row.left_out else ""}"><bdi>{esc(row.value)}</bdi></td>'
             + (f'<td class="cfd">{beside[row.state]}</td>' if row.state else "") + "</tr>")
 
 
 def _table(found: list[Row]) -> str:
     compared = bool(found[0].state)
+    said = notes()
     body = lines = ""
     for one in together(found):
         if isinstance(one, Row):
-            lines += _line(one)
+            lines += _line(one, said.get(one.name, ""))
             continue
         values = "".join(f"<span><bdi>{esc(value)}</bdi></span>" for value in one.values)
         body += (f"<tbody>{lines}</tbody>" if lines else "") + (
-            f'<tbody><tr class="cfrow cfhd" data-s="{_states(one.rows)}"><td><button type="button" aria-expanded="false">{_setting(one.name)}<i>{esc(one.what)}</i></button></td>'
+            f'<tbody><tr class="cfrow cfhd" data-s="{_states(one.rows)}"><td><button type="button" aria-expanded="false">{_setting(one.name)}<i>{esc(one.what)}</i></button>{_why(said.get(one.name, ""))}</td>'
             f'<td class="cfv">{values}</td>' + (f'<td class="cfd"><bdi>{esc(one.default) or "—"}</bdi></td>' if compared else "") + "</tr>"
-            + "".join(_line(row, " cfin") for row in one.rows) + "</tbody>")
+            + "".join(_line(row, said.get(row.name, "") if one.name == "auxiliary.*" else "", " cfin") for row in one.rows) + "</tbody>")
         lines = ""
     body += f"<tbody>{lines}</tbody>" if lines else ""
     beside = f'<th>{_("Default of Hermes")}</th>' if compared else ""
@@ -463,7 +494,7 @@ def view(cfg: Config) -> str:
         body += (f'<details class="cfsec" data-s="{_states(own)}"{" open" if lines < OPEN_LINES else ""}><summary><h2>{esc(title)}</h2><span class="cfnote">{esc(note)}</span>{numbers}</summary>'
                  f'<div class="tw">{_table(own)}</div></details>')
         lines += len(together(shown))
-    search = (f'<div class="controls cfctl">{buttons}<input id="cfq" type="search" placeholder="{esc(_("Search by setting or value…"))}" aria-label="{esc(_("Search by setting or value…"))}"></div>'
+    search = (f'<div class="controls cfctl">{buttons}<input id="cfq" type="search" placeholder="{esc(_("Search by name, meaning or value…"))}" aria-label="{esc(_("Search by name, meaning or value…"))}"></div>'
               + (f'<p class="cfhint">{_("Hermes has no default for these: they belong to plugins and servers, or were written by hand.")}</p>' if compared else "")
               + f'<div id="cfempty" class="cfempty" style="display:none">{_("Nothing found.")}</div>')
     shows = f' data-show="{chosen}"' if compared else ""

@@ -36,7 +36,7 @@ sys.path.insert(0, str(ROOT))
 
 from hermes_dashboard import common, config, gen_cron, gen_cron_history, gen_models  # noqa: E402
 from hermes_dashboard import (gen_connectors, gen_helpers, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_tool_failures,  # noqa: E402
-                              gen_turns, gen_usage, i18n, provider_status, skill_files)
+                              gen_turns, gen_usage, i18n, provider_status, setting_notes, skill_files)
 from hermes_dashboard import build as dashboard_build  # noqa: E402
 
 # Per model call: 1200 prompt tokens of which 1000 came from the prompt cache, 30 completion tokens.
@@ -240,6 +240,21 @@ class CoreWrittenHome(unittest.TestCase):
         own = {"model": {"default": "stub-model"}, "fallback_providers": [{"provider": "x", "model": "y"}], "compression": {"threshold": 0.11}, "agent": {"max_turns": 7}}
         self.assertEqual({row.name: row.state for row in gen_settings_file.rows(own, defaults)},
                          dict.fromkeys(("model.default", "fallback_providers.1.provider", "fallback_providers.1.model", "compression.threshold", "agent.max_turns"), "changed"))
+
+    def test_every_explained_setting_is_still_there(self):
+        """A sentence about a setting Hermes has renamed or dropped explains nothing."""
+        from hermes_cli.config import DEFAULT_CONFIG
+
+        def there(name):
+            at = DEFAULT_CONFIG
+            for part in name.split("."):
+                if not isinstance(at, dict) or part not in at:
+                    return False
+                at = at[part]
+            return True
+        explained = set(setting_notes.notes())
+        self.assertEqual({name for name in explained if not there(name)}, set(setting_notes.NO_DEFAULT_KNOWN),
+                         "gone from Hermes, or listed as without a default and has one by now")
 
     def test_times_are_epoch_seconds(self):
         # Every window ("7 days", "30 days", the daily chart) compares these with strftime('%s', …): a text

@@ -35,6 +35,8 @@ else may import them without a check.
 - `provider_status.py`, `gen_memory_map.py`: the only questions to the command `hermes`.
 - The defaults of Hermes, for the Config page inside it: `plugin_api.py` reads `DEFAULT_CONFIG` of `hermes_cli.config`, a module Hermes publishes for plugins, and
   hands it to the build on the standard input (`--defaults`, `cfg.defaults`). The build itself imports nothing of the core.
+- `setting_notes.py`: what a setting of Hermes does, in one sentence, for the same page. Written here and checked against the code of Hermes; the contract
+  test finds a setting that was renamed or dropped, not one whose meaning has changed.
 - `i18n.py`, `locales/*.json`: the English text is the key; `Style` is what a language does with numbers, dates, plurals and marks.
 - `assets/`: the styles and scripts, put into the page by the build.
 

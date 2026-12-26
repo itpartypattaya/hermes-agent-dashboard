@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## v0.20.0 — 2026-12-27
 
+**Config inside Hermes says what a setting does.**
+
+- About a hundred settings, those people change most, have one sentence under the name, in all nine languages; each was checked against the code of Hermes. Where a setting works only under a condition, the sentence says so. A setting of a plugin or a server has none.
+- The search looks through these sentences too, so a setting can be found by its meaning in one's own language, typed without accents or dots too.
+- A group of settings opened by the search can be folded, and one found by its own line opens whole.
 - Inside Hermes the red line that says which model answers no longer touches what is under it, on any tab.
 
 ## v0.19.0 — 2026-12-27
