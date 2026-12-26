@@ -4,6 +4,7 @@ The engine (hermes_dashboard/, beside this folder) runs as a process of its own:
 settings in globals, and a build takes many seconds. It writes only into the folder Hermes gives this plugin.
 """
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -60,6 +61,15 @@ def _yaml_library() -> list:
     return []
 
 
+def _defaults() -> str:
+    """What Hermes does when config.yaml says nothing, for the Config page. Empty if this Hermes keeps it somewhere else."""
+    try:
+        from hermes_cli.config import DEFAULT_CONFIG
+    except ImportError:
+        return ""
+    return json.dumps(DEFAULT_CONFIG, default=str)
+
+
 def _environment(own: Services) -> dict:
     """What the build needs of this process. The keys of the agent are not part of it."""
     env = {name: value for name, value in os.environ.items() if not SECRET.search(name)}
@@ -85,8 +95,8 @@ def _build(data: Path, lang: str, env: dict, turn: threading.Lock) -> None:
     try:
         with turn:
             done = subprocess.run(
-                [sys.executable, "-m", "hermes_dashboard.build", "--embedded", str(data), "--lang", lang], env=env,
-                cwd=ROOT, stdin=subprocess.DEVNULL,     # not where Hermes was started: Python looks for modules there first
+                [sys.executable, "-m", "hermes_dashboard.build", "--embedded", str(data), "--lang", lang, "--defaults"], env=env,
+                cwd=ROOT, input=_defaults(),     # not where Hermes was started: Python looks for modules there first
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT_S,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         _keep_log(data, done.stderr)

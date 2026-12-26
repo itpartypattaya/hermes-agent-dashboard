@@ -1597,8 +1597,6 @@
   "whose skills are shown, nightly review on the map": "表示するスキルの範囲、マップでの夜間の見直し",
   "{p}: no price": "{p}：料金不明",
   "this list has been changed in the file while the page was open. Open the page again and repeat the change.": "ページを開いている間に、この一覧がファイル側で変更されました。ページを開き直して、もう一度変更してください。",
-  "<b>{n}</b> setting|<b>{n}</b> settings": "設定 <b>{n}</b> 件",
-  "<b>{n}</b> shown without its content|<b>{n}</b> shown without their content": "<b>{n}</b> 件は内容を伏せて表示",
   "Display": "表示",
   "Hermes itself may read it: hermes config check says whether it is in order.": "Hermes 自体は読み取れる場合があります。hermes config check で問題がないか確認できます。",
   "How the agent works": "エージェントの動作",
@@ -1779,5 +1777,18 @@
   "{n} of {m}": "{n} / {m}",
   "The first request here is of {d}.": "ここでの最初のリクエストは {d} です。",
   "Chats deleted in Hermes before {d} are not counted.": "{d} より前に Hermes で削除されたチャットは含まれません。",
-  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "ツールを使うエージェントの各ステップが 1 件のリクエストです。cron ジョブやサブエージェントの処理も含みます。グループで読んだだけのものと補助的なリクエストは数えません。"
+  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "ツールを使うエージェントの各ステップが 1 件のリクエストです。cron ジョブやサブエージェントの処理も含みます。グループで読んだだけのものと補助的なリクエストは数えません。",
+  "Added": "追加",
+  "Changed": "変更",
+  "Default of Hermes": "Hermes の既定値",
+  "Everything": "すべて",
+  "Hermes has no default for these: they belong to plugins and servers, or were written by hand.": "これらの設定には Hermes の既定値がありません。プラグインやサーバーの設定か、手で書き加えられたものです。",
+  "This Hermes did not tell its defaults, so everything that is set is shown.": "この Hermes から既定値を取得できなかったため、設定されている項目をすべて表示しています。",
+  "What is set on this agent, and what Hermes does by itself. What is not in config.yaml runs on the defaults of Hermes.": "このエージェントに設定されている内容と、Hermes 本来の動作です。config.yaml にない項目は Hermes の既定値で動作します。",
+  "Which settings to show": "表示する設定",
+  "the same": "同じ",
+  "{n} of {all}": "{all} 件中 {n} 件",
+  "{n} setting|{n} settings": "{n} 件の設定",
+  "{n} side job|{n} side jobs": "{n} 件の補助処理",
+  "nothing set": "設定なし"
 }
