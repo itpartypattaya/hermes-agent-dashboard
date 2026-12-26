@@ -100,8 +100,8 @@ Four things show more than that:
 
 **Runs**, in one build: a Python process with the engine of this plugin, `hermes auth list`, `hermes usage --provider … --json`
 for the main model and each reserve, and `hermes holographic map --json` when the memory is Holographic. The first two use the
-sign-ins of Hermes inside Hermes; the plugin sees only what they print. It starts no file of another plugin itself. These commands are Hermes at work, and it keeps its own order: they can write
-to the logs of Hermes, and renew a sign-in in its `auth.json`. Variables that look like keys, tokens or passwords are taken out of the environment of the build.
+sign-ins of Hermes inside Hermes; the plugin sees only what they print. It starts no file of another plugin itself. The `hermes` commands do what they do at any other time: they can write
+to the logs of Hermes and renew a sign-in in its `auth.json`. Variables that look like keys, tokens or passwords are taken out of the environment of the build.
 
 **Sends** nothing of its own, no telemetry. `hermes usage` asks the providers you are signed in to for your limits. The
 one exception is yours to make: if you save an `ANTHROPIC_ADMIN_KEY` in the settings of the plugin, every build gets that
