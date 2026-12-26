@@ -70,17 +70,17 @@ the first page takes a build.
 ## What it reads, runs, sends and keeps
 
 **Reads**, in the home of the agent you are looking at: `state.db`, `cron/` (jobs and the ledger of runs), `config.yaml`,
-`SOUL.md`, `memories/`, the databases of the memory plugins and what a nightly memory review left in `cache/`, `skills/`,
+`SOUL.md`, `memories/`, the databases of the memory plugins and what a nightly memory review keeps in `cache/` and `dreaming.json`, `skills/`,
 `plugins/`, `pending/`, `logs/` and `.gitignore`. Of the copies of `config.yaml` in `backups/config/` only the
 chain of the reserve models is read. Outside it: the rule files Hermes itself would load in the working folder
 of the agent and above it (`.hermes.md`, `HERMES.md`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/`), and `/proc`
 (load, memory, uptime). It never opens `.env` or `auth.json`.
 
 In `state.db` that includes the results of tools and the system prompt, to count failures and to see what the prompt is made
-of. No text of a message or a prompt is put on the page: only counts, sizes, times, and the names of chats, jobs,
+of. No text of a message or a prompt is put on the page: counts, sizes, times, and the names of chats, jobs,
 models, tools and skills.
 
-Two sections show more than counts:
+Four things show more than that:
 
 - **The memory map holds the texts of the facts the agent keeps**, also about other people. It is there when the memory of the
   agent is Holographic 0.61.0 or newer, in one store for the whole agent. The plugin
@@ -93,17 +93,21 @@ Two sections show more than counts:
   plugins and servers, sizes and a few common words such as `polling` or `oauth` are shown. Names decide a part of this: a password under a name that
   does not sound like one, in a section of Hermes itself, can still be taken for an ordinary word.
   `{"views": {"config_map": false}}` in the same file switches it off.
+- **A cron job that failed is shown with the beginning of its error**, up to 120 characters, as Hermes keeps it. The text comes from the
+  job, so it can name a file, an address or whatever a script of yours printed.
+- **When the provider of the main model refuses its key, the page repeats the reason** `hermes auth list` prints, up to 160 characters.
 
 **Runs**, in one build: a Python process with the engine of this plugin, `hermes auth list`, `hermes usage --provider … --json`
 for the main model and each reserve, and `hermes holographic map --json` when the memory is Holographic. The first two use the
-sign-ins of Hermes inside Hermes; the plugin sees only what they print. It starts no file of another plugin itself. Variables that look like keys, tokens or passwords are taken out of the environment of the build.
+sign-ins of Hermes inside Hermes; the plugin sees only what they print. It starts no file of another plugin itself. These commands are Hermes at work, and it keeps its own order: they can write
+to the logs of Hermes, and renew a sign-in in its `auth.json`. Variables that look like keys, tokens or passwords are taken out of the environment of the build.
 
 **Sends** nothing of its own, no telemetry. `hermes usage` asks the providers you are signed in to for your limits. The
 one exception is yours to make: if you save an `ANTHROPIC_ADMIN_KEY` in the settings of the plugin, every build gets that
 key in its environment, and when the main model or a paid reserve is from Anthropic, a second Python process asks `api.anthropic.com` for
 the real bill.
 
-**Keeps**, all in `plugin-data/hermes-agent-dashboard/` in the home of the agent: the pages, the log of the last build
+**Keeps**, all in `plugin-data/hermes-agent-dashboard/` in the home of the agent, the only folder the plugin itself writes to: the pages, the log of the last build
 (`build.log`), daily totals and quota readings (`cache/`), the counters of every conversation
 (`cache/dashboard-usage.db`: model, tokens, money, the name of the chat, the names of the tools, no text), and the plan, limits and state of the keys as Hermes tells them, without
 the keys and their names. The pages hold names of chats and jobs and, with the map, facts from the memory, so on Linux and macOS the folder is closed to other users of the machine.
