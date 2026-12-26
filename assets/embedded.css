@@ -35,6 +35,8 @@ body::before,body::after,.tilebase>.glow,.tilebase>.rim{display:none}
 .chainv .lnk+.lnk{border-top:1px solid var(--edge)}
 /* the frame is as tall as the page, and the page starts right under the tabs */
 .pad>:first-child,.view>:first-child,.view>.sec:first-child{margin-top:0}
+/* the banner is above every view, and the views begin without a distance of their own */
+.pad>.paidbanner{margin-bottom:18px}
 /* config.yaml: the setting, its value, what Hermes does by itself. The list that is chosen is an attribute of the whole */
 .cfctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 6px}
 .cfctl input{flex:1 1 240px;min-width:0;width:auto;margin:0}

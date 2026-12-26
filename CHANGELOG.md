@@ -7,6 +7,7 @@
 - **Config inside Hermes says what a setting does, in one sentence under its name, in all nine languages**: about a hundred settings, those people change
   most. Where a setting works only under a condition, the sentence says so. A setting of a plugin or a server has none.
 - The search looks through these sentences too, so a setting can be found by its meaning in one's own language.
+- Inside Hermes the red line that says which model answers no longer touches what is under it, on any tab.
 
 ## v0.19.0 — 2026-12-27
 
