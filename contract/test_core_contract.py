@@ -36,7 +36,7 @@ sys.path.insert(0, str(ROOT))
 
 from hermes_dashboard import common, config, gen_cron, gen_cron_history, gen_models  # noqa: E402
 from hermes_dashboard import (gen_connectors, gen_helpers, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_tool_failures,  # noqa: E402
-                              gen_turns, gen_usage, i18n, provider_status, skill_files)
+                              gen_turns, gen_usage, i18n, provider_status, setting_notes, skill_files)
 from hermes_dashboard import build as dashboard_build  # noqa: E402
 
 # Per model call: 1200 prompt tokens of which 1000 came from the prompt cache, 30 completion tokens.
