@@ -1597,8 +1597,6 @@
   "whose skills are shown, nightly review on the map": "لمن تعود المهارات المعروضة، والمراجعة الليلية على الخريطة",
   "{p}: no price": "{p}: بلا سعر",
   "this list has been changed in the file while the page was open. Open the page again and repeat the change.": "تغيّرت هذه القائمة في الملف بينما كانت الصفحة مفتوحة. افتح الصفحة من جديد وكرّر التغيير.",
-  "<b>{n}</b> setting|<b>{n}</b> settings": "<b>لا</b> إعدادات|إعداد <b>واحد</b>|<b>إعدادان</b>|<b>{n}</b> إعدادات|<b>{n}</b> إعدادًا|<b>{n}</b> إعداد",
-  "<b>{n}</b> shown without its content|<b>{n}</b> shown without their content": "<b>لا توجد</b> إعدادات معروضة دون محتواها|إعداد <b>واحد</b> معروض دون محتواه|<b>إعدادان</b> معروضان دون محتواهما|<b>{n}</b> إعدادات معروضة دون محتواها|<b>{n}</b> إعدادًا معروضًا دون محتواه|<b>{n}</b> إعداد معروض دون محتواه",
   "Display": "العرض",
   "Hermes itself may read it: hermes config check says whether it is in order.": "قد يستطيع Hermes نفسه قراءته: يبيّن الأمر hermes config check إن كان سليمًا.",
   "How the agent works": "كيف يعمل الوكيل",
@@ -1779,5 +1777,18 @@
   "{n} of {m}": "{n} من {m}",
   "The first request here is of {d}.": "أول طلب هنا بتاريخ {d}.",
   "Chats deleted in Hermes before {d} are not counted.": "المحادثات المحذوفة في Hermes قبل {d} غير محتسبة.",
-  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "كل خطوة للوكيل باستخدام أداة هي طلب، بما في ذلك المهام المجدولة وعمل الوكلاء الفرعيين. ما اكتفى الوكيل بقراءته في المجموعات لا يُحتسب، ولا الطلبات المساعِدة."
+  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "كل خطوة للوكيل باستخدام أداة هي طلب، بما في ذلك المهام المجدولة وعمل الوكلاء الفرعيين. ما اكتفى الوكيل بقراءته في المجموعات لا يُحتسب، ولا الطلبات المساعِدة.",
+  "Added": "مُضاف",
+  "Changed": "مُغيَّر",
+  "Default of Hermes": "الافتراضي في Hermes",
+  "Everything": "الكل",
+  "Hermes has no default for these: they belong to plugins and servers, or were written by hand.": "ليس لدى Hermes قيم افتراضية لهذه الإعدادات: فهي تخص الإضافات والخوادم، أو كُتبت يدويًا.",
+  "This Hermes did not tell its defaults, so everything that is set is shown.": "لم يُفصح Hermes هذا عن قيمه الافتراضية، لذلك يُعرض كل ما ضُبط.",
+  "What is set on this agent, and what Hermes does by itself. What is not in config.yaml runs on the defaults of Hermes.": "ما ضُبط لدى هذا الوكيل، وما يفعله Hermes من تلقاء نفسه. وما ليس في config.yaml يعمل بالقيم الافتراضية في Hermes.",
+  "Which settings to show": "الإعدادات المعروضة",
+  "the same": "مطابق",
+  "{n} of {all}": "{n} من {all}",
+  "{n} setting|{n} settings": "لا إعدادات|إعداد واحد|إعدادان|{n} إعدادات|{n} إعدادًا|{n} إعداد",
+  "{n} side job|{n} side jobs": "لا مهام مساعدة|مهمة مساعدة واحدة|مهمتان مساعدتان|{n} مهام مساعدة|{n} مهمة مساعدة|{n} مهمة مساعدة",
+  "nothing set": "غير مضبوط"
 }

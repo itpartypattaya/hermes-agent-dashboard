@@ -263,6 +263,7 @@ class Config:
         self.path = path
         self.data: Path | None = None       # inside Hermes: the folder of the plugin, see embedded.py
         self.nonce = ""                     # and the word its scripts carry
+        self.defaults: dict | None = None   # and what Hermes does when config.yaml says nothing, see build.main()
         self.memo: dict = {}                # see common.recall()
         providers = self.raw["providers"]
         for key in ("paid", "prices", "free"):

@@ -1703,8 +1703,6 @@
   "whose skills are shown, nightly review on the map": "чьи навыки показывать, ночной разбор на карте",
   "{p}: no price": "{p}: нет цены",
   "this list has been changed in the file while the page was open. Open the page again and repeat the change.": "этот список изменили в файле, пока страница была открыта. Открой страницу заново и повтори правку.",
-  "<b>{n}</b> setting|<b>{n}</b> settings": "<b>{n}</b> настройка|<b>{n}</b> настройки|<b>{n}</b> настроек",
-  "<b>{n}</b> shown without its content|<b>{n}</b> shown without their content": "<b>{n}</b> без содержимого|<b>{n}</b> без содержимого|<b>{n}</b> без содержимого",
   "Display": "Вид",
   "Hermes itself may read it: hermes config check says whether it is in order.": "Сам Hermes, возможно, его читает: проверить файл можно командой hermes config check.",
   "How the agent works": "Как работает агент",
@@ -1822,5 +1820,18 @@
   "{n} of {m}": "{n} из {m}",
   "The first request here is of {d}.": "Первый запрос здесь от {d}.",
   "Chats deleted in Hermes before {d} are not counted.": "Чаты, удалённые в Hermes до {d}, не посчитаны.",
-  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "Каждый шаг агента с инструментом — это запрос, в том числе в задачах по расписанию и у субагентов. То, что агент только читал в группах, не считается, служебные запросы тоже."
+  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "Каждый шаг агента с инструментом — это запрос, в том числе в задачах по расписанию и у субагентов. То, что агент только читал в группах, не считается, служебные запросы тоже.",
+  "Added": "Добавлено",
+  "Changed": "Изменено",
+  "Default of Hermes": "По умолчанию в Hermes",
+  "Everything": "Всё",
+  "Hermes has no default for these: they belong to plugins and servers, or were written by hand.": "Умолчаний для них у Hermes нет: это настройки плагинов и серверов или записанные вручную.",
+  "This Hermes did not tell its defaults, so everything that is set is shown.": "Эта версия Hermes не сообщила свои умолчания, поэтому показано всё, что задано.",
+  "What is set on this agent, and what Hermes does by itself. What is not in config.yaml runs on the defaults of Hermes.": "Что задано на этом агенте и как Hermes работает сам по себе. Чего нет в config.yaml, работает по умолчаниям Hermes.",
+  "Which settings to show": "Какие настройки показать",
+  "the same": "так же",
+  "{n} of {all}": "{n} из {all}",
+  "{n} setting|{n} settings": "{n} настройка|{n} настройки|{n} настроек",
+  "{n} side job|{n} side jobs": "{n} побочная задача|{n} побочные задачи|{n} побочных задач",
+  "nothing set": "не задано"
 }

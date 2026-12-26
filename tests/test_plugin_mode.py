@@ -75,8 +75,8 @@ class Case(unittest.TestCase):
         self.addCleanup(set_current, Config())
         self.addCleanup(i18n.set_lang, "en")
 
-    def build(self):
-        self.assertEqual(build.main(["--embedded", str(self.data)]), 0)
+    def build(self, *more):
+        self.assertEqual(build.main(["--embedded", str(self.data), *more]), 0)
         return {p.name: p.read_text(encoding="utf-8") for p in (self.data / "pages").glob("*.html")}
 
 
@@ -695,6 +695,21 @@ class TheBackend(Case):
         # nothing was compiled into the tree a reviewer has read
         self.assertEqual([f for f in files(self.root) if f.endswith(".pyc")], [])
 
+    def test_the_defaults_of_hermes_reach_the_page(self):
+        """They are read in the process of Hermes, from a module it keeps for plugins; the build has only what it is handed."""
+        (self.home / "config.yaml").write_text("compression:\n  threshold: 0.28\n", encoding="utf-8")
+        for core, said in (({"compression": {"threshold": 0.5}, "odd": {1: Path("x")}}, True), (None, False)):
+            config = types.ModuleType("hermes_cli.config")
+            if core:
+                config.DEFAULT_CONFIG = core
+            with mock.patch.dict(sys.modules, {"hermes_cli": types.ModuleType("hermes_cli"), "hermes_cli.config": config}):
+                self.rebuild()
+                self.assertEqual(self.finished()["error"], "")
+            html = self.get("/page/{name}", name="index")["html"]
+            self.assertIn("0.28", html)
+            self.assertEqual("<td class=\"cfd\"><bdi>0.5</bdi></td>" in html, said)
+            self.assertEqual("did not tell its defaults" in html, not said)
+
     def test_the_build_runs_the_engine_of_the_plugin(self):
         """Python looks into the current folder first: a gateway started next to another hermes_dashboard, or a stray json.py, ran that."""
         elsewhere = self.home / "elsewhere"
@@ -863,6 +878,8 @@ class TheTree(unittest.TestCase):
         for name, data in tree.items():
             if name.endswith(".py"):
                 for module in re.findall(r"^\s*(?:from|import)\s+([\w.]+)", data.decode("utf-8"), re.M):
+                    if (name, module) == ("dashboard/plugin_api.py", "hermes_cli.config"):     # published for plugins (hermes_cli/data/plugin_api.json)
+                        continue
                     self.assertNotIn(module.split(".")[0], ("hermes_cli", "agent", "gateway", "tools", "hermes_state"), name)
         self.assertNotIn("hermes_dashboard/settings.py", tree)
         for picture in (ROOT / "plugin" / "screenshots").iterdir():
