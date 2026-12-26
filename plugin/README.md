@@ -8,7 +8,7 @@ quota, what it remembers, what failed, and what to change. Read-only: it changes
 - **Memory**: how full the notes are, what the memory did, the rules the agent is given
 - **Memory map**, with the Holographic memory plugin: the facts themselves, what the agent remembers, who said it, what argues with what
 - **Automation**: every cron job, when it runs and what it costs
-- **Config**: what is set in `config.yaml`, by subject and with a search; keys, ids, people and texts are not shown
+- **Config**: what was changed in `config.yaml` and the default of Hermes beside it, then what was added and everything else, by subject and with a search; keys, ids, people and texts are not shown
 - **Capability map**: connectors, plugins, channels, memory and skills: what works, what is on or off, what is missing or not installed, and what cannot be told without
   opening the files with keys
 
@@ -71,7 +71,7 @@ the first page takes a build.
 
 **Reads**, in the home of the agent you are looking at: `state.db`, `cron/` (jobs and the ledger of runs), `config.yaml`,
 `SOUL.md`, `memories/`, the databases of the memory plugins and what a nightly memory review keeps in `cache/` and `dreaming.json`, `skills/`,
-`plugins/`, `pending/`, `logs/` and `.gitignore`. Of the copies of `config.yaml` in `backups/config/` only the
+`plugins/`, `pending/`, `logs/` and `.gitignore`; and the default settings of the running Hermes. Of the copies of `config.yaml` in `backups/config/` only the
 chain of the reserve models is read. Outside it: the rule files Hermes itself would load in the working folder
 of the agent and above it (`.hermes.md`, `HERMES.md`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/`), and `/proc`
 (load, memory, uptime). It never opens `.env` or `auth.json`.
@@ -90,7 +90,8 @@ Four things show more than that:
 - **Config shows a value only if it looks like a setting**: yes or no, a number, a model, a time, a language. Of everything
   else it says that it is there: keys and passwords, addresses beyond the name of the host, ids, people, folders, prompts and other texts.
   In the sections of plugins, messengers, MCP servers and secrets, and in sections it does not know, only the names of settings,
-  plugins and servers, sizes and a few common words such as `polling` or `oauth` are shown. Names decide a part of this: a password under a name that
+  plugins and servers, sizes and a few common words such as `polling` or `oauth` are shown. A value that is the default of Hermes is always shown: it is
+  the same for everybody. Names decide a part of this: a password under a name that
   does not sound like one, in a section of Hermes itself, can still be taken for an ordinary word.
   `{"views": {"config_map": false}}` in the same file switches it off.
 - **A cron job that failed is shown with the beginning of its error**, up to 120 characters, as Hermes keeps it. The text comes from the
@@ -135,8 +136,8 @@ the fonts and the folders are not taken from this file: inside Hermes they are t
 
 ## What is not here
 
-The settings page, the upload of a billing export, and in **Config** the defaults of Hermes beside your values and the comparison with
-a git branch belong to the [separate installation](https://github.com/itpartypattaya/hermes-agent-dashboard), which builds the pages by cron on your own server.
+The settings page, the upload of a billing export, and in **Config** the comparison with a git branch and descriptions of your own
+belong to the [separate installation](https://github.com/itpartypattaya/hermes-agent-dashboard), which builds the pages by cron on your own server.
 On macOS and Windows the tiles for load, memory and uptime show "—".
 
 MIT

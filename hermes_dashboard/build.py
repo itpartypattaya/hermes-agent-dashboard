@@ -10,6 +10,7 @@ page with HTTP 200.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -468,8 +469,14 @@ def main(argv=None) -> int:
     ap.add_argument("--out")
     ap.add_argument("--lang")
     ap.add_argument("--embedded", metavar="DIR", help="pages for the Hermes plugin, see embedded.py")
+    ap.add_argument("--defaults", action="store_true", help="with --embedded: the default settings of Hermes come as JSON on the standard input")
     a = ap.parse_args(argv)
     cfg = embedded.load(Path(a.embedded)) if a.embedded else load_config(a.config)
+    if a.embedded and a.defaults:
+        try:
+            cfg.defaults = json.load(sys.stdin)
+        except ValueError:
+            sys.stderr.write("the defaults of Hermes are not known\n")
     if not a.embedded:
         set_current(cfg)
         fill_zone(cfg)

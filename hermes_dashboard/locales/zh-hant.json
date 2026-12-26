@@ -1597,8 +1597,6 @@
   "whose skills are shown, nightly review on the map": "顯示誰的技能、地圖上的夜間回顧",
   "{p}: no price": "{p}：沒有價格",
   "this list has been changed in the file while the page was open. Open the page again and repeat the change.": "頁面開啟期間，此清單已在檔案中被變更。請重新開啟頁面後再修改一次。",
-  "<b>{n}</b> setting|<b>{n}</b> settings": "<b>{n}</b> 項設定",
-  "<b>{n}</b> shown without its content|<b>{n}</b> shown without their content": "<b>{n}</b> 項僅顯示名稱，不顯示內容",
   "Display": "顯示",
   "Hermes itself may read it: hermes config check says whether it is in order.": "Hermes 本身或許仍能讀取：執行 hermes config check 可確認是否正常。",
   "How the agent works": "代理的運作方式",
@@ -1779,5 +1777,18 @@
   "{n} of {m}": "{n} / {m}",
   "The first request here is of {d}.": "這裡最早的請求是 {d}。",
   "Chats deleted in Hermes before {d} are not counted.": "{d} 之前在 Hermes 中刪除的聊天不計入。",
-  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "代理每次使用工具的步驟都算一次請求，cron 工作和子代理的也算。代理在群組中只是讀到的內容不計入，輔助請求也不計入。"
+  "Every step of the agent with a tool is a request, also in scheduled jobs and in the work of subagents. What the agent only read in groups is not counted, and neither are helper requests.": "代理每次使用工具的步驟都算一次請求，cron 工作和子代理的也算。代理在群組中只是讀到的內容不計入，輔助請求也不計入。",
+  "Added": "新增",
+  "Changed": "已變更",
+  "Default of Hermes": "Hermes 預設值",
+  "Everything": "全部",
+  "Hermes has no default for these: they belong to plugins and servers, or were written by hand.": "Hermes 對這些設定沒有預設值：它們屬於外掛和伺服器，或是手動寫入的。",
+  "This Hermes did not tell its defaults, so everything that is set is shown.": "此 Hermes 未提供預設值，因此顯示所有已設定的項目。",
+  "What is set on this agent, and what Hermes does by itself. What is not in config.yaml runs on the defaults of Hermes.": "此代理的設定，以及 Hermes 本身的預設行為。config.yaml 中沒有的項目採用 Hermes 的預設值。",
+  "Which settings to show": "要顯示哪些設定",
+  "the same": "相同",
+  "{n} of {all}": "{all} 項中的 {n} 項",
+  "{n} setting|{n} settings": "{n} 項設定",
+  "{n} side job|{n} side jobs": "{n} 項輔助任務",
+  "nothing set": "未設定"
 }

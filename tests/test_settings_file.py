@@ -1,7 +1,7 @@
 """The Config view inside Hermes (gen_settings_file.py): what the owner has set in config.yaml, and nothing that opens a door.
 
-What a person who opens the tab needs: to see in words what is set on this agent, by subject; to be told what is not there and
-why; and to be able to show the page to somebody else without giving away a key, an address with a key in it, who writes to
+What a person who opens the tab needs: to see first what was changed on this agent, and what Hermes would do without the change; to
+find the rest of it by subject; to be told what is not there and why; and to be able to show the page to somebody else without giving away a key, an address with a key in it, who writes to
 the agent, or what the owner wrote about themselves in a prompt. The build may start nothing and import nothing for it.
 """
 from __future__ import annotations
@@ -84,7 +84,7 @@ class TheRows(unittest.TestCase):
 
     def shown(self, data: dict) -> dict:
         """{setting: value} as the reader sees them."""
-        return {path: value for _group, path, value, _hidden in gen_settings_file.rows(data)}
+        return {row.name: row.value for row in gen_settings_file.rows(data)}
 
     def test_an_ordinary_setting_is_shown_as_it_is(self):
         got = self.shown({
@@ -135,17 +135,99 @@ class TheRows(unittest.TestCase):
         loop["again"] = loop
         found = gen_settings_file.rows({"display": loop, 7: {None: 1}, "x": None, "model": "gpt-5.5", "skills": {f"s{n}": True for n in range(5000)}})
         self.assertLessEqual(len(found), gen_settings_file.MOST + 1)
-        self.assertEqual({p: v for _g, p, v, _h in found}["model"], "gpt-5.5")
+        self.assertEqual({row.name: row.value for row in found}["model"], "gpt-5.5")
         self.assertEqual(gen_settings_file.rows(["not", "a", "mapping"]), [])
 
 
+# What Hermes does by itself, in the shapes of hermes_cli/config_defaults.py
+DEFAULTS = {
+    "model": "", "timezone": "", "fallback_providers": [], "toolsets": ["hermes-cli"],
+    "agent": {"max_turns": None, "clarify_timeout": 90}, "compression": {"enabled": True, "threshold": 0.5},
+    "auxiliary": {task: {"provider": "auto", "model": "", "timeout": 120} for task in ("vision", "compression", "title_generation", "approval")},
+    "display": {"language": "en", "show_reasoning": True, "user_message_preview": {"first_lines": 2, "last_lines": 2}},
+    "tts": {"elevenlabs": {"voice_id": "pNInz6obpgDQGcFmaJgB"}}, "voice": {"voice_chat_mode": "auto"},
+    "telegram": {"allowed_chats": "", "require_mention": True}, "discord": {"voice_fx": {"enabled": False}},
+    "terminal": {"sudo_password": ""}, "cron": {}, "slack": {}, "plugins": {"auto_apply": True},
+}
+
+
+class WhatWasChanged(unittest.TestCase):
+    """The owner opens the tab to see what is different on this agent, not the hundreds of lines Hermes has written down itself."""
+
+    def setUp(self):
+        set_lang("en")
+
+    def rows(self, data: dict, defaults=DEFAULTS) -> dict:
+        return {row.name: row for row in gen_settings_file.rows(data, defaults)}
+
+    def test_a_setting_is_changed_added_or_as_in_hermes(self):
+        got = self.rows({"compression": {"enabled": True, "threshold": 0.28}, "agent": {"max_turns": 35, "clarify_timeout": 90, "tone": "calm"},
+                         "timezone": "Asia/Bangkok", "mcp_servers": {"notes": {"enabled": True}}, "plugins": {"auto_apply": False, "enabled": ["radio"]}})
+        self.assertEqual({name: row.state for name, row in got.items()}, {
+            "compression.enabled": "same", "compression.threshold": "changed", "agent.max_turns": "changed", "agent.clarify_timeout": "same",
+            "agent.tone": "added", "timezone": "changed", "mcp_servers.notes.enabled": "added", "plugins.auto_apply": "changed", "plugins.enabled": "added"})
+        self.assertEqual({name: row.default for name, row in got.items() if row.state == "changed"},
+                         {"compression.threshold": "0.5", "agent.max_turns": "nothing set", "timezone": "nothing set", "plugins.auto_apply": "yes"})
+
+    def test_the_main_model_and_the_reserves_are_a_change(self):
+        """Hermes has one empty text for the model and an empty list for the reserves; the file has maps in both places."""
+        got = self.rows({"model": {"default": "gpt-5.5", "provider": "openai-codex"},
+                         "fallback_providers": [{"provider": "anthropic", "model": "claude-sonnet-5"}]})
+        self.assertEqual({row.state for row in got.values()}, {"changed"}, got)
+        self.assertEqual({row.default for row in got.values()}, {"nothing set"})
+
+    def test_the_same_thing_written_in_another_way_is_no_change(self):
+        got = self.rows({"agent": {"clarify_timeout": "90", "max_turns": ""}, "compression": {"threshold": 0.50}, "fallback_providers": None})
+        self.assertEqual({row.state for row in got.values()}, {"same"}, got)
+
+    def test_yes_is_not_one(self):
+        self.assertEqual(self.rows({"display": {"show_reasoning": 1}})["display.show_reasoning"].state, "changed")
+
+    def test_without_the_defaults_nothing_is_called_changed(self):
+        for unknown in (None, [], "", {}):
+            got = self.rows({"compression": {"threshold": 0.28}, "agent": {"max_turns": 35}}, unknown)
+            self.assertEqual({(row.state, row.default) for row in got.values()}, {("", "")}, unknown)
+
+    def test_what_hermes_ships_is_no_secret(self):
+        """A value that is the same in every Hermes says nothing about the owner. Neither does the name of a section it has itself."""
+        got = self.rows({"tts": {"elevenlabs": {"voice_id": "pNInz6obpgDQGcFmaJgB"}}, "display": {"user_message_preview": {"first_lines": 4, "last_lines": 2}},
+                         "voice": {"voice_chat_mode": "realtime"}, "discord": {"voice_fx": {"enabled": True}}, "platform_toolsets": {"telegram": ["web", "terminal"]}})
+        self.assertEqual({name: row.value for name, row in got.items()}, {
+            "tts.elevenlabs.voice_id": "pNInz6obpgDQGcFmaJgB", "display.user_message_preview.first_lines": "4", "display.user_message_preview.last_lines": "2",
+            "voice.voice_chat_mode": "realtime", "discord.voice_fx.enabled": "yes", "platform_toolsets.telegram": "web, terminal"})
+
+    def test_a_voice_of_the_owner_is_still_hidden(self):
+        row = self.rows({"tts": {"elevenlabs": {"voice_id": "Zx81kQp7Lm2Vt9Rw4Bn6"}}})["tts.elevenlabs.voice_id"]
+        self.assertTrue(row.left_out)
+        self.assertNotIn("Zx81", repr(row))
+        self.assertEqual(row.state, "changed", "that it is the owner's own is said")
+
+    def test_the_defaults_open_no_door(self):
+        """The same secrets, and a Hermes that has a default in the very places where they stand."""
+        def emptied(value):
+            return {k: emptied(v) for k, v in value.items()} if isinstance(value, dict) else [] if isinstance(value, list) else ""
+        for what, data in SECRETS.items():
+            for defaults in (DEFAULTS, {section: {"enabled": True} for section in data}, {k: v if not isinstance(v, dict) else {} for k, v in emptied(data).items()}):
+                with self.subTest(what):
+                    found = gen_settings_file.rows(data, defaults)
+                    self.assertTrue(found)
+                    for needle in NEEDLES:
+                        self.assertNotIn(needle, repr(found))
+
+    def test_people_added_to_a_section_of_hermes_are_not_named(self):
+        got = self.rows({"display": {"user_message_preview": {"first_lines": 2, "petrova_a": 3, "Petrova": {"lines": 4}}}})
+        self.assertNotIn("etrova", repr(got))
+
+
 class TheView(Case):
-    def view(self, text: str | None, lang: str = "") -> str:
+    def view(self, text: str | None, lang: str = "", defaults=None) -> str:
         """The view as the build makes it. JSON is YAML too, so any reader of the one will do for the test."""
         if text is not None:
             (self.home / "config.yaml").write_text(text, encoding="utf-8")
-        with mock.patch.object(gen_settings_file, "read_yaml", json.loads):
-            html = self.build()[f"index.{lang}.html" if lang else "index.html"]
+        given = ["--defaults"] if defaults is not None else []
+        with mock.patch.object(gen_settings_file, "read_yaml", json.loads), \
+                mock.patch("sys.stdin", io.StringIO(defaults if isinstance(defaults, str) else json.dumps(defaults))):
+            html = self.build(*given)[f"index.{lang}.html" if lang else "index.html"]
         return re.search(r'<section class="view" id="v-cfg">.*?</section>', html, re.S).group(0)
 
     def test_it_is_there_in_every_language(self):
@@ -154,6 +236,74 @@ class TheView(Case):
             view = self.view(json.dumps({"model": {"default": "gpt-5.5"}}), lang)
             self.assertIn(title, view)
             self.assertIn("gpt-5.5", view)
+
+    CHANGED = {"model": {"default": "gpt-5.5"}, "compression": {"enabled": True, "threshold": 0.28}, "agent": {"tone": "calm"}}
+
+    def buttons(self, view: str) -> dict:
+        """{state: (how many it says, whether it is the chosen one)}"""
+        return {state: (int(n), on == "true") for state, on, n in
+                re.findall(r'<button[^>]*data-show="(\w+)"[^>]*aria-pressed="(\w+)"[^>]*>[^<]*<b>(\d+)</b>', view)}
+
+    def test_it_opens_on_what_was_changed(self):
+        view = self.view(json.dumps(self.CHANGED), defaults=DEFAULTS)
+        self.assertEqual(self.buttons(view), {"changed": (2, True), "added": (1, False), "all": (4, False)})
+        self.assertRegex(view, r'<div id="cfall" data-show="changed"')
+        row = re.search(r'<tr class="cfrow" data-s="changed"><td>(?:(?!</tr>).)*threshold.*?</tr>', view).group(0)
+        self.assertEqual(re.findall(r"<bdi>([^<]*)</bdi>", row), ["0.28", "0.5"], "the value, and beside it what Hermes does by itself")
+
+    def test_with_nothing_changed_it_opens_on_what_there_is(self):
+        self.assertEqual(self.buttons(self.view('{"compression": {"enabled": true}, "agent": {"tone": "calm"}}', defaults=DEFAULTS))["added"], (1, True))
+        self.assertEqual(self.buttons(self.view('{"compression": {"enabled": true}}', defaults=DEFAULTS))["all"], (1, True))
+
+    def test_a_hermes_that_does_not_tell_its_defaults(self):
+        """An older or a newer one: the list is shown as it was, and why there is nothing to compare with is said."""
+        for unknown in (None, "", "not json", "[]", "null"):
+            view = self.view(json.dumps(self.CHANGED), defaults=unknown)
+            self.assertIn("did not tell its defaults", view)
+            self.assertIn("0.28", view)
+            self.assertEqual(self.buttons(view), {})
+            self.assertNotIn('data-show="changed"', view)
+
+    def test_the_reserves_are_one_line(self):
+        chain = [{"provider": "anthropic", "model": "claude-sonnet-5", "key_env": "MY_KEY_NAME"}, {"provider": "gemini", "model": "gemini-3.5-flash"}]
+        view = self.view(json.dumps({"fallback_providers": chain}), defaults=DEFAULTS)
+        head = re.search(r'<tr class="cfrow cfhd".*?</tr>', view).group(0)
+        self.assertLess(head.index("claude-sonnet-5"), head.index("gemini-3.5-flash"))
+        self.assertIn("5 settings", head)
+        self.assertEqual(view.count('class="cfrow cfin"'), 5, "nothing of it is lost")
+        self.assertIn('aria-expanded="false"', head)
+
+    def test_side_jobs_on_one_model_are_one_line(self):
+        jobs = {task: {"provider": "openai-codex", "model": "gpt-5.6-terra", "timeout": 120} for task in ("vision", "compression", "title_generation")}
+        jobs["approval"] = {"provider": "anthropic", "model": "claude-haiku-5"}
+        view = self.view(json.dumps({"auxiliary": jobs}), defaults=DEFAULTS)
+        heads = re.findall(r'<tr class="cfrow cfhd".*?</tr>', view)
+        self.assertEqual(len(heads), 1, "a job with a model of its own has a line of its own")
+        for word in ("3 side jobs", "gpt-5.6-terra", "openai-codex", "auto"):
+            self.assertIn(word, heads[0])
+        self.assertNotIn("claude-haiku-5", heads[0])
+        self.assertEqual(view.count('class="cfrow cfin"'), 9)
+
+    def test_jobs_left_to_hermes_are_not_put_together(self):
+        """They have no model of their own, so there is nothing to say about them at once."""
+        view = self.view(json.dumps({"auxiliary": {task: {"provider": "auto", "model": ""} for task in ("vision", "approval")}}), defaults=DEFAULTS)
+        self.assertNotIn('class="cfrow cfhd"', view)
+
+    def test_an_address_is_not_turned_around_in_arabic(self):
+        view = self.view('{"model": {"base_url": "https://openrouter.ai/api/v1"}}', "ar", DEFAULTS)
+        self.assertIn("<bdi>https://openrouter.ai/…</bdi>", view)
+
+    def test_a_section_says_how_much_of_it_was_changed(self):
+        view = self.view(json.dumps(self.CHANGED), defaults=DEFAULTS)
+        memory = re.search(r"<details[^>]*>(?:(?!</details>).)*Memory and long conversations.*?</details>", view, re.S).group(0)
+        self.assertRegex(memory, r'data-n="changed"[^>]*>1 of 2<')
+        self.assertRegex(memory, r"<details[^>]* open")
+
+    def test_a_long_page_opens_folded(self):
+        """Forty lines are open; what comes after them is a line with a number."""
+        many = {"model": {f"option_{n}": n for n in range(60)}, "compression": {"threshold": 0.28}}
+        opened = re.findall(r'<details class="cfsec"[^>]*?( open)?>', self.view(json.dumps(many), defaults=DEFAULTS))
+        self.assertEqual(opened, [" open", ""])
 
     def test_a_secret_is_on_no_page_and_not_in_the_log(self):
         """All of it in one file, as if the owner had made every mistake at once. The capability map is made from the same file."""
@@ -172,8 +322,9 @@ class TheView(Case):
         everything["mcp_servers"].pop("Anna Petrova")       # the capability map calls every server by its name
         (self.home / "config.yaml").write_text(json.dumps(everything), encoding="utf-8")
         log = io.StringIO()
-        with mock.patch.object(gen_settings_file, "read_yaml", json.loads), mock.patch.object(gen_connectors, "read_yaml", json.loads), contextlib.redirect_stderr(log):
-            pages = self.build()
+        with mock.patch.object(gen_settings_file, "read_yaml", json.loads), mock.patch.object(gen_connectors, "read_yaml", json.loads), contextlib.redirect_stderr(log), \
+                mock.patch("sys.stdin", io.StringIO(json.dumps(DEFAULTS))):
+            pages = self.build("--defaults")
         self.assertIn("mcp.example.com", pages["connectors.html"], "which server it is, is still said")
         self.assertIn("serve-files", pages["connectors.html"])
         for name, html in {**pages, "the log": log.getvalue()}.items():
