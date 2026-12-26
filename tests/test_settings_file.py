@@ -11,6 +11,8 @@ import html as markup
 import io
 import json
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -413,6 +415,66 @@ class TheView(Case):
             self.assertIn('id="v-cfg"', build.config_map_html(build.Config({"paths": {"venv_python": ""}}), "en"))
 
 
+@unittest.skipUnless(shutil.which("node"), "the script of the page needs node to run")
+class TheSearch(unittest.TestCase):
+    """The script of the page (gen_settings_file.JS) on a page of a few rows, typed into and clicked as a reader does."""
+    PAGE = [["tbody", [["cfrow", "compression.threshold", "Заменять ли, когда включён счёт"], ["cfrow", "agent.max_turns", "L’adresse d’une clé\u202f; répondre"],
+                       ["cfrow", "timezone", "\u2066Hermes\u2069 يحلّ الملخّص"]]],
+            ["tbody", [["cfrow cfhd", "auxiliary.*", "Small jobs of a model"], ["cfrow cfin", "auxiliary.vision.model", "Describes pictures"],
+                       ["cfrow cfin", "auxiliary.vision.provider", ""], ["cfrow cfin", "auxiliary.title.model", "Gives titles"]]]]
+    PROGRAM = """
+      const {js, page, steps} = JSON.parse(require("fs").readFileSync(0, "utf8"));
+      class Node { constructor(cls, kids = [], text = "") { this.cls = new Set(cls.split(" ")); this.kids = kids; this.text = text; this.dataset = {}; this.attr = {}; this.style = {}; this.on = {};
+          kids.forEach(k => { k.up = this; }); const c = this.cls;
+          this.classList = {contains: x => c.has(x), remove: x => c.delete(x), toggle: (x, yes = !c.has(x)) => { yes ? c.add(x) : c.delete(x); return yes; }}; }
+        get textContent() { return this.text + this.kids.map(k => k.textContent).join(""); }
+        setAttribute(k, v) { this.attr[k] = v; }
+        addEventListener(what, f) { this.on[what] = f; }
+        is(what) { return what === "button[data-show]" ? !!this.dataset.show && this.cls.has("button") : this.cls.has(what.replace(".", "")); }
+        querySelectorAll(what) { const last = what.split(" ").pop(); return this.kids.flatMap(k => [...(k.is(last) ? [k] : []), ...k.querySelectorAll(last)]); }
+        querySelector(what) { return this.querySelectorAll(what)[0] || null; }
+        closest(what) { return this.is(what) ? this : this.up ? this.up.closest(what) : null; } }
+      const bodies = page.map(([cls, rows]) => new Node(cls, rows.map(([c, name, said]) => new Node(c, /cfhd/.test(c) ? [new Node("button", [], name), new Node("cfwhy", [], said)] : [], /cfhd/.test(c) ? "" : name + said))));
+      const section = new Node("cfsec", bodies); section.open = false;
+      const root = new Node("root", [section]), q = new Node("q"), empty = new Node("empty"); root.dataset.show = "changed"; q.value = "";
+      require("vm").runInNewContext(js, {document: {getElementById: id => ({cfall: root, cfq: q, cfempty: empty})[id]}, String});
+      const button = root.querySelector("button"), state = () => ({
+        seen: bodies.flatMap(t => t.kids.filter(r => !r.cls.has("miss") && (!r.cls.has("cfin") || t.cls.has("open") || t.cls.has("found"))).map(r => r.kids.length ? r.kids[0].text : r.textContent.match(/^[a-z_.]+/)[0])),
+        list: root.dataset.show, section: section.open, says: button.attr["aria-expanded"] || "false", nothing: empty.style.display === "block"});
+      console.log(JSON.stringify(steps.map(step => { if (step === "CLICK") root.on.click({target: button}); else { q.value = step; q.on.input(); } return state(); })));"""
+
+    def go(self, *steps: str) -> list[dict]:
+        done = subprocess.run(["node", "-e", self.PROGRAM], input=json.dumps({"js": gen_settings_file.JS, "page": self.PAGE, "steps": steps}),
+                              capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_a_word_is_found_as_people_type_it(self):
+        """Nobody types the dots of "включён", the curly apostrophe of "d’une" or the vowel signs of "الملخّص"."""
+        for typed, name in {"включен": "compression.threshold", "Включён": "compression.threshold", "счет": "compression.threshold", "d'une cle": "agent.max_turns", "d’une clé": "agent.max_turns",
+                            "cle ;": "agent.max_turns", "الملخص": "timezone", "الملخّص": "timezone", "hermes يحل": "timezone", "THRESHOLD": "compression.threshold"}.items():
+            self.assertEqual(self.go(typed)[0]["seen"], [name], typed)
+        self.assertEqual((self.go("nichts")[0]["seen"], self.go("nichts")[0]["nothing"]), ([], True))
+
+    def test_a_row_inside_a_group_is_shown_with_the_line_above_it(self):
+        found, shut, again = self.go("titles", "CLICK", "CLICK")
+        self.assertEqual((found["seen"], found["says"], found["list"], found["section"]), (["auxiliary.*", "auxiliary.title.model"], "true", "all", True))
+        self.assertEqual((shut["seen"], shut["says"]), (["auxiliary.*"], "false"), "it can be folded")
+        self.assertEqual(again["seen"], found["seen"])
+
+    def test_a_group_found_by_its_own_line_opens_whole(self):
+        """"model" is in the line above and in two rows of three: the third is not lost."""
+        for typed in ("small jobs", "model"):
+            found, opened = self.go(typed, "CLICK")
+            self.assertEqual((found["seen"], found["says"]), (["auxiliary.*"], "false"), typed)
+            self.assertEqual((len(opened["seen"]), opened["says"]), (4, "true"), typed)
+
+    def test_the_page_is_as_it_was_after_the_search(self):
+        for before in ((), ("CLICK",)):
+            at_first = self.go(*before, "")[-1]
+            self.assertEqual(self.go(*before, "titles", "CLICK", "small jobs", "CLICK", "")[-1], at_first)
+
+
 class Sentences(unittest.TestCase):
     """The sentences themselves (setting_notes.py)."""
 
@@ -429,7 +491,17 @@ class Sentences(unittest.TestCase):
 
     def test_they_repeat_no_number_of_hermes(self):
         """A default stands beside the sentence and changes with Hermes; a number in the sentence would go on saying the old one."""
-        self.assertEqual([said for said in self.table().values() if re.search(r"\d", said)], [])
+        self.assertEqual([(lang, said) for lang in i18n.available() for said in self.table(lang).values() if re.search(r"\d", said)], [])
+
+    def test_a_value_is_named_as_it_is_written_in_the_file(self):
+        """Whoever reads "queue waits" looks for queue in the column beside it: a translated value is not there."""
+        # an Arabic "and" is written together with the word after it
+        values = re.compile(r"(?<![A-Za-z._])(?:manual|smart|off|deny|approve|interrupt|queue|steer|lean|legacy|accumulate|separate|quick|full|local|auto)(?![A-Za-z._])|/new|/undo")
+        named = {"approvals.mode", "approvals.cron_mode", "display.busy_input_mode", "compression.tail_mode", "display.tool_progress_grouping", "updates.pre_update_backup",
+                 "approvals.destructive_slash_confirm", "auxiliary.curator.model"}
+        for lang in i18n.available():
+            for name in named:
+                self.assertLessEqual(set(values.findall(self.table()[name])), set(values.findall(self.table(lang)[name])), (lang, name))
 
     def test_a_condition_names_a_setting_that_is_there(self):
         """"Only if streaming.enabled is on": the reader looks for that name on the same page. No translation may lose or change it."""

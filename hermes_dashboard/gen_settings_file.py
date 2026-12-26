@@ -341,45 +341,64 @@ STATES = ("changed", "added", "all")
 JS = """(function(){
   var root = document.getElementById("cfall"), q = document.getElementById("cfq"), empty = document.getElementById("cfempty"), before = null;
   function all(what, where){ return [].slice.call((where || root).querySelectorAll(what)); }
-  /* the marks that hold a name together in Arabic and the narrow spaces of French are nothing one would type */
-  function plain(text){ return text.replace(/[\\u2066-\\u2069]/g, "").replace(/[\\u00a0\\u202f]/g, " ").toLowerCase(); }
+  /* as one types it: without accents, the dots of a Russian letter, the vowel signs of Arabic, the marks that hold a name together
+     there, and the narrow spaces and the curly apostrophe of French */
+  function plain(text){
+    return text.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f\\u0640\\u064b-\\u065f\\u2066-\\u2069]/g, "")
+      .replace(/[\\u00a0\\u202f]/g, " ").replace(/[\\u2019\\u02bc]/g, "'");
+  }
+  /* whether a group is open is said by its button too */
+  function told(group){
+    var b = group.querySelector(".cfhd button");
+    if(b) b.setAttribute("aria-expanded", String(group.classList.contains("open") || group.classList.contains("found")));
+  }
   function show(state){
     if(!root.dataset.show) return;
     root.dataset.show = state;
     all("button[data-show]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.show === state)); });
   }
   function find(){
-    var needle = plain(q.value).trim(), any = !needle, secs = all(".cfsec");
+    var needle = plain(q.value).trim(), any = !needle, secs = all(".cfsec"), groups = all("tbody");
     /* a search goes through everything, whatever was chosen, and leaves the page as it was */
-    if(needle && !before){ before = {show: root.dataset.show, open: secs.map(function(s){ return s.open; })}; show("all"); }
+    if(needle && !before){ before = {show: root.dataset.show, open: secs.map(function(s){ return s.open; }),
+      groups: groups.map(function(t){ return t.classList.contains("open"); })}; show("all"); }
     secs.forEach(function(s, i){
       var shown = false;
       all("tbody", s).forEach(function(t){
         var inner = false;
         all(".cfrow", t).reverse().forEach(function(r){
-          var head = r.classList.contains("cfhd"), ok = !needle || plain(r.textContent).indexOf(needle) >= 0;
-          /* only the line above was meant: what is in it stays there to be opened */
-          if(ok && head && !inner) all(".cfin", t).forEach(function(one){ one.classList.remove("miss"); });
-          ok = ok || (inner && head);
+          var ok = !needle || plain(r.textContent).indexOf(needle) >= 0;
+          if(needle && r.classList.contains("cfhd")){
+            /* the line above says it itself: the group is what was looked for, and all of it stays there to be opened */
+            if(ok){ inner = false; all(".cfin", t).forEach(function(one){ one.classList.remove("miss"); }); }
+            else ok = inner;
+          }
           r.classList.toggle("miss", !ok);
           if(ok && needle && r.classList.contains("cfin")) inner = true;
           shown = shown || ok;
         });
         t.classList.toggle("found", inner);
+        told(t);
       });
       s.classList.toggle("miss", !shown);
       if(needle) s.open = shown; else if(before) s.open = before.open[i];
       any = any || shown;
     });
-    if(!needle && before){ show(before.show); before = null; }
+    if(!needle && before){
+      groups.forEach(function(t, i){ t.classList.toggle("open", before.groups[i]); told(t); });
+      show(before.show); before = null;
+    }
     empty.style.display = any ? "none" : "block";
   }
   q.addEventListener("input", find);
   root.addEventListener("click", function(e){
     var b = e.target.closest("button");
     if(!b) return;
-    if(b.dataset.show){ q.value = ""; find(); show(b.dataset.show); }
-    else b.setAttribute("aria-expanded", String(b.closest("tbody").classList.toggle("open")));
+    if(b.dataset.show){ q.value = ""; find(); show(b.dataset.show); return; }
+    var t = b.closest("tbody"), open = t.classList.contains("open") || t.classList.contains("found");
+    t.classList.remove("found");
+    t.classList.toggle("open", !open);
+    told(t);
   });
 })();"""
 
@@ -425,9 +444,9 @@ def _table(found: list[Row]) -> str:
             continue
         values = "".join(f"<span><bdi>{esc(value)}</bdi></span>" for value in one.values)
         body += (f"<tbody>{lines}</tbody>" if lines else "") + (
-            f'<tbody><tr class="cfrow cfhd" data-s="{_states(one.rows)}"><td><button type="button" aria-expanded="false">{_setting(one.name)}<i>{esc(one.what)}</i>{_why(said.get(one.name, ""))}</button></td>'
+            f'<tbody><tr class="cfrow cfhd" data-s="{_states(one.rows)}"><td><button type="button" aria-expanded="false">{_setting(one.name)}<i>{esc(one.what)}</i></button>{_why(said.get(one.name, ""))}</td>'
             f'<td class="cfv">{values}</td>' + (f'<td class="cfd"><bdi>{esc(one.default) or "—"}</bdi></td>' if compared else "") + "</tr>"
-            + "".join(_line(row, "" if row.parts[0] == one.name else said.get(row.name, ""), " cfin") for row in one.rows) + "</tbody>")
+            + "".join(_line(row, said.get(row.name, "") if one.name == "auxiliary.*" else "", " cfin") for row in one.rows) + "</tbody>")
         lines = ""
     body += f"<tbody>{lines}</tbody>" if lines else ""
     beside = f'<th>{_("Default of Hermes")}</th>' if compared else ""

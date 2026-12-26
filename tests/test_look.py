@@ -124,6 +124,14 @@ class ContrastTests(unittest.TestCase):
 SVG_TEXT = {".dg .ms", ".dg .kd", ".dg .lb", ".dg .lbc", ".dg .lba", ".dg .lbd"}
 
 
+class TheBannerInsideHermes(unittest.TestCase):
+    def test_it_keeps_a_distance_to_the_page_under_it(self):
+        """Inside Hermes a view begins without a margin, so the red line above the views stuck to the first card of every tab."""
+        css = (ROOT / "assets" / "embedded.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.view>:first-child[^{]*\{margin-top:0\}")
+        self.assertRegex(css, r"\.paidbanner\{margin-bottom:[1-9]\d+px\}")
+
+
 class FontSizeTests(unittest.TestCase):
     def test_no_text_is_smaller_than_11px(self):
         sizes = []
