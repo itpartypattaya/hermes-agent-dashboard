@@ -59,6 +59,11 @@ class WhatIsCounted(LogCase):
         self.assertEqual(self.counts(), {"Gateway": (5, 5)})
         self.assertIn("14 days", self.card())
 
+    def test_an_error_every_day_is_fourteen_days_and_not_fifteen(self):
+        self.log(self.line(30 * DAY, "x", "WARNING"), *[self.line(d * DAY, "gateway.run") for d in range(20, -1, -1)])
+        self.assertEqual(self.counts(), {"Gateway": (14, 14)})
+        self.assertEqual(self.card().count("on 14 days"), 1)
+
     def test_warnings_and_the_lines_of_a_traceback_are_no_errors(self):
         self.log(self.line(3 * HOUR, "telethon.client.updates", "WARNING"), self.line(2 * HOUR, "tools.vision_tools", tag=" [20261227_0301_ab12cd]"),
                  "Traceback (most recent call last):\n", '  File "/srv/petunia/x.py", line 3, in run\n', "ERROR gateway.run: said a program\n",
@@ -70,7 +75,7 @@ class WhatIsCounted(LogCase):
         self.assertEqual(self.counts(), {"Cron": (1, 1)})
 
     def test_the_parts_are_named_for_people(self):
-        for module, name in {"telegram.ext.Updater": "Telegram", "hermes_plugins.platforms__line.adapter": "LINE", "plugins.platforms.slack.adapter": "Slack",
+        for module, name in {"telegram.ext.Updater": "Telegram", "hermes_plugins.platforms__line.adapter": "LINE", "plugins.platforms.slack.adapter": "Slack", "utils.dates": "Other",
                              "tools.send_message_tool": "Tools", "speech.transcription.transcriber": "Tools", "agent.chat_completion_helpers": "Agent and models",
                              "gateway.run": "Gateway", "tui_gateway.ws": "App and commands", "hermes_plugins.holographic": "Plugins",
                              "hermes_plugins.platforms__petunia_chat": "Plugins", "petunia": "Other", "toolshed": "Other"}.items():
@@ -94,7 +99,7 @@ class WhatThePageSays(LogCase):
         self.assertIn("since " + datetime.fromtimestamp(self.now - 3 * DAY, gen_log_errors.tz()).strftime("%d.%m"), said)
         self.assertNotIn("14 days", said)
         # of the days before it nothing is known: a dot, not the thin line of a quiet day
-        self.assertEqual(self.html.count('<i class="na">'), 15 - 4)
+        self.assertEqual(self.html.count('<i class="na">'), 14 - 4)
 
     def test_no_errors_and_no_log_are_two_answers(self):
         self.assertIn("missing or cannot be read", self.card())

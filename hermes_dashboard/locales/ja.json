@@ -1917,5 +1917,6 @@
   "{n} skill in 30 days|{n} skills in 30 days": "30 日間で {n} 個のスキル",
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "名前の横は、cron ジョブとコマンドを含む累計の使用回数と、最後に使った日です。",
   "last {d}": "最終 {d}",
-  "reasoning {p}": "推論 {p}"
+  "reasoning {p}": "推論 {p}",
+  "Part of Hermes": "Hermes の部分"
 }

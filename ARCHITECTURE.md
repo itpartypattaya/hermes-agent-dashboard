@@ -5,8 +5,9 @@ For whoever changes the code, a person or a model. What the dashboard shows and 
 ## The way of the data
 
 ```
-state.db, cron/, config.yaml, memory  →  gen_*.py, one card each  →  build.py  →  HTML files  →  web server, or the frame in Hermes
-        read only                         numbers, then HTML        one page a language
+state.db, cron/, config.yaml, memory, logs/, gateway_state.json
+        read only  →  gen_*.py, one card each  →  build.py  →  HTML files  →  web server, or the frame in Hermes
+                      numbers, then HTML        one page a language
 ```
 
 A build is one process that reads, writes the pages and ends. Nothing runs between builds except the settings page of a separate installation.

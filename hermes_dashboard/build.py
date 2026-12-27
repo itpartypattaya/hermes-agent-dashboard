@@ -142,7 +142,7 @@ def view_overview(cfg: Config, k: dict, deltas: dict, host: dict, lang: str) -> 
         '<section class="view on" id="v-over">'
         + top + host["attention"]
         + '<div class="kpis prime" id="tiles">'
-        f'<div class="kpi {"warn" if gen_channels.troubled(host["channels"]) else host["gwcls"]}"><div class="l"><span class="{pulse}" style="background:{dot}"></span>Gateway</div><div class="v">{esc(host["gwt"])}</div>'
+        f'<div class="kpi {gen_channels.look(host["channels"]) or host["gwcls"]}"><div class="l"><span class="{pulse}" style="background:{dot}"></span>Gateway</div><div class="v">{esc(host["gwt"])}</div>'
         f'<div class="x">{_("uptime")} {esc(host["up"])}{" · " + esc(channels) if channels else ""}</div></div>'
         f'<div class="kpi"><div class="l">{_("Sessions · 7 days")}</div><div class="v">{s(k["SESS7"])}</div><div class="x">{_("with a model call")} · cron: {s(k["CRON7"])} · {_("no answer")}: {s(k["PASSIVE7"])} {deltas.get("sess7", "")}</div></div>'
         f'<div class="kpi {fbclass}"><div class="l">{_("Fallback · 7 days")}</div><div class="v">{esc(fb)}</div><div class="x">{esc(fb_sub)} {deltas.get("fallback7", "")}</div></div>'

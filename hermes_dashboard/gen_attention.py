@@ -182,7 +182,7 @@ def fine(d: dict, todo: list[dict]) -> list[str]:
     """What was really checked and is in order. What could not be checked is in unchecked(), never here."""
     troubled = {i["of"] for i in todo}
     return [label for of, label, known in (
-        ("gateway", "Gateway", d["gateway"] == "ok"), ("channels", _("channels"), bool(d.get("channels"))),
+        ("gateway", "Gateway", d["gateway"] == "ok"), ("channels", _("channels"), gen_channels.fine(d.get("channels"))),
         ("disk", _("server disk"), d["disk"] is not None),
         ("ram", _("server memory"), d["ram"] is not None and d["ram"] < DISK_WARN),
         ("cron", _("cron jobs"), d["jobs_ok"] and d["ledger"] is not None), ("delivery", _("delivery to the chats"), d["jobs_ok"]),

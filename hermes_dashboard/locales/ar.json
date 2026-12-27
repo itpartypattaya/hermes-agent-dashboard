@@ -1917,5 +1917,6 @@
   "{n} skill in 30 days|{n} skills in 30 days": "لا مهارات خلال 30 يومًا|مهارة واحدة خلال 30 يومًا|مهارتان خلال 30 يومًا|{n} مهارات خلال 30 يومًا|{n} مهارة خلال 30 يومًا|{n} مهارة خلال 30 يومًا",
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "بجانب الاسم: عدد المرات الإجمالي، بما فيها المهام المجدولة والأوامر، وآخر مرة.",
   "last {d}": "آخر مرة {d}",
-  "reasoning {p}": "الاستدلال {p}"
+  "reasoning {p}": "الاستدلال {p}",
+  "Part of Hermes": "الجزء من Hermes"
 }

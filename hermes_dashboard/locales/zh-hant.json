@@ -1917,5 +1917,6 @@
   "{n} skill in 30 days|{n} skills in 30 days": "30 天內 {n} 個技能",
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "名稱旁邊是累計使用次數（包括 cron 工作和指令）以及最近一次使用的日期。",
   "last {d}": "最近 {d}",
-  "reasoning {p}": "推理 {p}"
+  "reasoning {p}": "推理 {p}",
+  "Part of Hermes": "Hermes 的部分"
 }

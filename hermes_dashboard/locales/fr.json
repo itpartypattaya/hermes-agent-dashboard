@@ -1917,5 +1917,6 @@
   "{n} skill in 30 days|{n} skills in 30 days": "{n} skill en 30 jours|{n} skills en 30 jours",
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "À côté du nom : le nombre total d’utilisations, tâches planifiées et commandes comprises, et la dernière fois.",
   "last {d}": "dernière fois {d}",
-  "reasoning {p}": "raisonnement {p}"
+  "reasoning {p}": "raisonnement {p}",
+  "Part of Hermes": "Partie de Hermes"
 }
