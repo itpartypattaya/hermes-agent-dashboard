@@ -153,6 +153,8 @@ def unchecked(d: dict) -> list[str]:
         out.append(_("Gateway state"))
     if d.get("channels", ()) is None:
         out.append(_("channels (gateway_state.json)"))
+    if gen_channels.unsure(d.get("channels")):
+        out.append(gen_channels.unsure(d["channels"]))
     if d["disk"] is None:
         out.append(_("server disk"))
     if d["ram"] is None:

@@ -37,7 +37,7 @@ def part_of(module: str) -> str:
 
 
 def label(part: str) -> str:
-    return {"tools": _("Tools"), "cron": "Cron", "agent": _("Agent and models"), "gateway": "Gateway", "plugins": _("Plugins"),
+    return {"tools": _("Tools"), "cron": "Cron", "agent": _("Agent and models"), "gateway": _("Gateway"), "plugins": _("Plugins"),
             "app": _("App and commands"), "other": _("Other")}.get(part) or channel_name(part)
 
 
@@ -47,14 +47,19 @@ def collect(now: float | None = None) -> dict | None:
     today = datetime.fromtimestamp(now, tz()).date()
     dates = [today - timedelta(days=back) for back in range(WINDOW_DAYS - 1, -1, -1)]
     start, first, found = datetime.combine(dates[0], clock(), tz()).timestamp(), None, {}
-    files = [f for f in (home() / "logs" / name for name in FILES) if f.is_file()]
-    if not files:
+    sizes = []
+    for name in FILES:
+        try:
+            path = home() / "logs" / name
+            sizes.append(path.stat().st_size)
+            for at, level, module in log_records(path):
+                first = at if first is None else min(first, at)     # of any level: the log reaches back to its first warning
+                if start <= at <= now and level in ("ERROR", "CRITICAL"):
+                    found.setdefault(part_of(module), []).append(at)
+        except FileNotFoundError:       # not there, or moved on to the next name a moment ago
+            continue
+    if not sizes or any(sizes) and first is None:       # no file, or not one line of them is a record: that is not "no errors"
         return None
-    for file in files:
-        for at, level, module in log_records(file):
-            first = at if first is None else min(first, at)         # of any level: the log reaches back to its first warning
-            if at >= start and level in ("ERROR", "CRITICAL"):
-                found.setdefault(part_of(module), []).append(at)
     since = first if first is not None and first > start else None  # an empty log is a new one or a calm one
     begins = datetime.fromtimestamp(since or start, tz()).date()
     out = []

@@ -1911,7 +1911,7 @@
   "channels (gateway_state.json)": "القنوات (gateway_state.json)",
   "connection not confirmed": "الاتصال غير مؤكد",
   "logs/errors.log of Hermes is missing or cannot be read.": "ملف logs/errors.log الخاص بـ Hermes غير موجود أو تتعذر قراءته.",
-  "not connected": "غير متصل",
+  "not connected": "غير متصلة",
   "{n} channel connected|{n} channels connected": "لا قنوات متصلة|قناة واحدة متصلة|قناتان متصلتان|{n} قنوات متصلة|{n} قناة متصلة|{n} قناة متصلة",
-  "Part of Hermes": "الجزء من Hermes"
+  "Part of Hermes": "جزء من Hermes"
 }

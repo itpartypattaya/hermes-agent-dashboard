@@ -11,6 +11,7 @@ import time
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -70,6 +71,23 @@ class WhatIsCounted(LogCase):
                  "ValueError: 2026-12-27\n", "  the child said: " + self.line(HOUR, "cron.scheduler"), self.line(HOUR, "agent.loop", "CRITICAL"))
         self.assertEqual(self.counts(), {"Tools": (1, 1), "Agent and models": (1, 1)})
 
+    def test_a_clock_that_ran_ahead(self):
+        self.log(self.line(3 * DAY, "x", "WARNING"), self.line(HOUR, "gateway.run"), self.line(-2 * DAY, "gateway.run"))
+        self.assertEqual(self.counts(), {"Gateway": (1, 1)})
+
+    def test_a_file_that_has_just_been_moved_on(self):
+        """Hermes renames the files while the page is built: what is gone at its old name must not take the others along."""
+        self.log(self.line(2 * HOUR, "x", "WARNING"), name="errors.log.1")
+        self.log(self.line(HOUR, "gateway.run"))
+        real = gen_log_errors.log_records
+
+        def moved(path):
+            if path.name == "errors.log.1":
+                raise FileNotFoundError(path)
+            return real(path)
+        with mock.patch.object(gen_log_errors, "log_records", moved):
+            self.assertEqual(self.counts(), {"Gateway": (1, 1)})
+
     def test_a_record_cut_in_the_middle_and_a_foreign_encoding(self):
         self.log(self.line(2 * HOUR, "cron.scheduler", said="caf\u00e9").encode("latin-1"), self.line(HOUR, "gateway.run")[:29])
         self.assertEqual(self.counts(), {"Cron": (1, 1)})
@@ -102,6 +120,8 @@ class WhatThePageSays(LogCase):
         self.assertEqual(self.html.count('<i class="na">'), 14 - 4)
 
     def test_no_errors_and_no_log_are_two_answers(self):
+        self.assertIn("missing or cannot be read", self.card())
+        self.log("not a log of Hermes\n" * 5)
         self.assertIn("missing or cannot be read", self.card())
         self.log()
         self.assertIn("Hermes has written down no errors in this time.", self.card())

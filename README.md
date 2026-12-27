@@ -291,8 +291,8 @@ the page builds, and stderr says why.
 | facts the agent can recall | the memory map's export (when the tab is on) |
 | cron timeline, job status, watchdogs, no-op economy | `cron/jobs.json` + `crontab -l` |
 | capability map: models, vision/STT/TTS, MCP servers, plugins, channels, web, skills | `config.yaml`, `plugins/`, `skills/`; what was used in the last 30 days: the calls and messages in `state.db` and `skills/.usage.json`. `.env` and `auth.json` are never opened |
-| gateway state, uptime, load, disk, RAM | systemd and `/proc` |
-| channels | `gateway_state.json`, which the gateway stamps every minute: names, states and since when; older than two minutes it is not believed. An alarm is raised when Hermes itself calls an outage long: after `agent.reconnect_attention_after` seconds, two hours unless you change it |
+| gateway state, uptime, load, disk, RAM | systemd and `/proc`; where there is no systemd to ask, the gateway counts as running while it stamps `gateway_state.json` |
+| channels | `gateway_state.json`, which the gateway stamps every minute: names, states and since when; older than two minutes it is not believed. An alarm is raised when a channel has given up or could not start, at once, and when Hermes itself calls an outage long: after `agent.reconnect_attention_after` seconds, two hours unless you change it |
 | last sync and deploy | the autosync log and `git log` |
 | real $ | a billing export CSV or a provider Cost API, cached under `cache/`. The provider gives out thirty days; for all time the dashboard keeps each billed day, and estimates the days without a bill |
 | usage of deleted conversations | `cache/dashboard-usage.db`, which the dashboard fills itself |
