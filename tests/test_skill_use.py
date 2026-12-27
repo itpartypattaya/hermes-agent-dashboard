@@ -286,6 +286,10 @@ class InUse(SkillCase):
         self.record("deleted", used=1, use_count=9)
         self.skill(".archive/parked", used=1, use_count=8, state="archived")
         self.record("social:reader", used=1, use_count=7)
+        self.record("gone:reader", used=1, use_count=6)
+        plugin = self.home / "plugins" / "social"
+        plugin.mkdir(parents=True)
+        (plugin / "plugin.yaml").write_text("name: social\nversion: 1.0.0\ndescription: d\n", encoding="utf-8")
         self.assertEqual([s["name"] for s in self.used()], ["social:reader"])
 
     def test_a_new_agent_and_a_broken_list_of_jobs_do_not_hide_it(self):

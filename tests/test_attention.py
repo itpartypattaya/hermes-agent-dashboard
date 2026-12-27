@@ -601,6 +601,9 @@ class ModelSpendTests(HomeCase):
             self.assertRegex(text(gen_usage.build()[0] + gen_usage.build()[1]), rf"Paid fallback ≈\${real:.2f}\b", "and so says Economics")
             self.assertIn("Difference with the real bill of Claude " + ("+$7.00" if real > 3 else "−$2.00"), text(gen_models.build()))
 
+    def day(self, ago, fmt="%d.%m") -> str:
+        return gen_models.date_fmt(gen_models.datetime.fromtimestamp(self.now - ago, gen_models.tz()), fmt)
+
     def row(self, model, days=30) -> str:
         """The row of a model in the table of a period."""
         part = gen_models.build().split(f'<div class="per" data-p="{days}">', 1)[1].split("<!--per-->", 1)[0]
@@ -620,9 +623,32 @@ class ModelSpendTests(HomeCase):
         for sid, first, last in (("old", 10 * DAY, HOUR), ("new", 5 * DAY, 4 * DAY)):
             self.session(sid, provider="openai-codex", model="gpt-test", ago=first)
             self.usage(sid, first=first, last=last, input_tokens=1000)
-        when = gen_models.date_fmt(gen_models.datetime.fromtimestamp(self.now - HOUR, gen_models.tz()))
         for days in (7, 30, 0):
-            self.assertIn(f"last {when}", self.row("gpt-test", days), days)
+            self.assertIn(f"last {self.day(HOUR)}", self.row("gpt-test", days), days)
+
+    def test_one_model_through_two_providers_has_two_dates(self):
+        for sid, provider, ago in (("1", "gemini", 20 * DAY), ("2", "mystery", HOUR)):
+            self.session(sid, provider=provider, model="gemini-2.5-flash", ago=ago)
+            self.usage(sid, provider, "gemini-2.5-flash", first=ago, input_tokens=100)
+        page = text(gen_models.build().split('<div class="per" data-p="30">', 1)[1].split("<!--per-->", 1)[0])
+        self.assertRegex(page, rf"free key free 1 last {self.day(20 * DAY)} ")
+        self.assertRegex(page, rf"not described in the settings — 1 last {self.day(HOUR)} ")
+
+    def test_last_year_has_a_year(self):
+        self.session("1", provider="openai-codex", model="gpt-test", ago=400 * DAY)
+        self.usage("1", first=400 * DAY, input_tokens=100)
+        self.assertIn(f"last {self.day(400 * DAY, '%d.%m.%Y')}", self.row("gpt-test", 0))
+
+    def test_a_period_that_failed_takes_no_dates_along(self):
+        self.call("1", "openai-codex", "gpt-test", 5, 9_000, 100)
+        real = gen_models.collect
+
+        def broken(db, days):
+            if not days:
+                raise sqlite3.OperationalError("no such column")
+            return real(db, days)
+        with mock.patch.object(gen_models, "collect", broken):
+            self.assertIn(f"last {self.day(HOUR)}", self.row("gpt-test"))
 
     def test_the_background_tasks_keep_their_table(self):
         self.call("1", "openai-codex", "gpt-test", 5, 9_000, 100, reasoning_tokens=50, cache_read_tokens=9_000)
@@ -639,7 +665,7 @@ class ModelSpendTests(HomeCase):
         page = text(gen_models.build())
         self.assertRegex(page, r"gpt-test Primary in the subscription 5 ")
         self.assertRegex(page, r"gemini-2.5-flash free key free 2 ")
-        self.assertRegex(page, r"m-1 not described in the settings — 7 last \S+ 9.0M 0 0")
+        self.assertRegex(page, f"m-1 not described in the settings — 7 last {self.day(HOUR)} 9.0M 0 0")
         self.assertRegex(page, r"model not named not described in the settings — 1 ")
         self.assertRegex(page, r"Total ≈\$0.00 15 27.0M 0 0")
         self.assertNotIn("$99", page)
