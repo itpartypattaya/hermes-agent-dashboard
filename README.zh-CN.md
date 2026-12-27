@@ -284,7 +284,7 @@ EOF
 | `chats`、`sources` | chat_id → 名称，`sessions.source` → 说明 |
 | `usage` | OAuth 分组（SQL LIKE）、工具名称分组、STT 日志匹配模式 |
 | `cron` | 夜间记忆整理任务的 id、看门狗卡片、要去除的所有者前缀、时间轴类别、要绘制的系统 crontab 行 |
-| `security` | 规则文件、evals 文件、各语言的要点、扫描器检查失败的字样（`tirith_regex`）及其搜索的日志（`log_files`；Hermes 自 0.21.6 起不再自带扫描器，因此只有装了名称含 `tirith` 的插件或自行设置了 `tirith_regex` 时才有这张卡片）、告警渠道标签 |
+| `security` | 规则文件、evals 文件、各语言的要点、扫描器检查失败的字样（`tirith_regex`）及其搜索的日志（`log_files`；Hermes 自 0.21.6 起不再自带扫描器，因此只有启用了名称含 `tirith` 的插件或自行设置了 `tirith_regex` 时才有这张卡片）、告警渠道标签 |
 | `memory` | 有上限的文件路径、备用限额、备份分支标签 |
 | `connectors` | 能力地图中按键编写的说明和精选的附加卡片 |
 | `views` | 是否构建配置对照和能力地图；`memory_map`（默认关闭）控制记忆地图标签页；`web_fonts`（默认开启）控制 Google Fonts 链接 |

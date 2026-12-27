@@ -22,18 +22,29 @@ from .gen_cron import failed_status, job_problems, read_jobs
 from .i18n import _, date_fmt, lang
 
 
+# The defaults up to v0.20.0. They stood in dashboard.example.json, and a copy of them is not the owner's own choice.
+FORMER = {"tirith_regex": r"tirith\s+(?:path\s+resolved\s+to\s+None|spawn\s+failed|timed\s+out\s+after|returned\s+unexpected\s+exit\s+code)|tirith.*scanning\s+disabled",
+          "log_files": ["logs/gateway.log", "logs/gateway.log.1", "logs/agent.log", "logs/agent.log.1", "logs/errors.log", "logs/errors.log.1"]}
+
+
+def _setting(key: str):
+    default = DEFAULTS["security"][key]
+    value = current().get(f"security.{key}", default)
+    return default if value == FORMER[key] else value
+
+
 def scanner_configured() -> bool:
     """Whether there is a scanner that could fail: a plugin with tirith in its name that is switched on, the one an old Hermes had
     inside, or another that the owner has given words of its own in security.tirith_regex."""
-    words = str(current().get("security.tirith_regex", "") or "")
+    words = str(_setting("tirith_regex") or "")
     if words != DEFAULTS["security"]["tirith_regex"]:
         return bool(words)
-    return yaml_get("security.tirith_enabled", "") == "true" or recall(("scanner",), _scanner_plugin)
+    return yaml_get("security.tirith_enabled", "").lower() in ("true", "yes", "on") or recall(("scanner",), _scanner_plugin)
 
 
 def _scanner_plugin() -> bool:
     plugins = gen_connectors._installed()
-    ours = [(p, names) for p, names in zip(plugins, gen_connectors._identities(plugins)) if "tirith" in p["key"].lower()]
+    ours = [(p, names) for p, names in zip(plugins, gen_connectors._identities(plugins)) if "tirith" in f'{p["key"]} {p["folder"].name}'.lower()]
     settings = gen_connectors.load_yaml_config() if ours else {}
     return any(settings is None or gen_connectors._plugin_state(p, names, settings) == gen_connectors.ON for p, names in ours)
 
@@ -41,14 +52,13 @@ def _scanner_plugin() -> bool:
 def tirith_failures_7d() -> tuple[int, float | None] | None:
     """(failures in 7 days, time of the last dated one); None: no detector, no logs to search, or a
     log that cannot be read while the others hold nothing: "0 · clean" would be a guess."""
-    cfg = current()
     if not scanner_configured():
         return None
-    rx = re.compile(str(cfg.get("security.tirith_regex")), re.IGNORECASE)
+    rx = re.compile(str(_setting("tirith_regex")), re.IGNORECASE)
     cutoff = datetime.now() - timedelta(days=7)
     line_re = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
-    failures, last, seen, unread = set(), None, False, False      # Hermes writes one warning into agent.log and into errors.log
-    for name in cfg.get("security.log_files", []):
+    failures, last, seen, unread = set(), None, False, False      # a warning is in agent.log and in errors.log, and the owner may have named both
+    for name in _setting("log_files") or []:
         at = None               # a line without a date continues the record above it
         try:
             with (home() / name).open(encoding="utf-8", errors="ignore") as fh:
@@ -57,7 +67,7 @@ def tirith_failures_7d() -> tuple[int, float | None] | None:
                     m = line_re.match(line)
                     if m:
                         try:
-                            at = datetime.fromisoformat(m.group(1))      # six files of five megabytes: strptime took most of the time
+                            at = datetime.fromisoformat(m.group(1))      # strptime took most of the time
                         except ValueError:
                             pass
                     if not rx.search(line) or (at is not None and at < cutoff):

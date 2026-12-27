@@ -225,15 +225,6 @@
         "Coverage: system prompt, private data, identity spoofing"
       ]
     },
-    "log_files": [
-      "logs/gateway.log",
-      "logs/gateway.log.1",
-      "logs/agent.log",
-      "logs/agent.log.1",
-      "logs/errors.log",
-      "logs/errors.log.1"
-    ],
-    "tirith_regex": "tirith\\s+(?:path\\s+resolved\\s+to\\s+None|spawn\\s+failed|timed\\s+out\\s+after|returned\\s+unexpected\\s+exit\\s+code)|tirith.*scanning\\s+disabled",
     "alert_channel_label": ""
   },
   "memory": {

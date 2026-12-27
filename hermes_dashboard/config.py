@@ -133,11 +133,11 @@ DEFAULTS: dict[str, Any] = {
         "shield_bullets": {"en": [], "ru": [], "zh": []},
         "evals_path": "",                  # e.g. "evals/prompt-injection/evals.json"
         "evals_bullets": {"en": [], "ru": [], "zh": []},
-        "log_files": ["logs/gateway.log", "logs/gateway.log.1", "logs/agent.log",
-                      "logs/agent.log.1", "logs/errors.log", "logs/errors.log.1", "logs/errors.log.2"],
+        # warnings only: what the agent was told to grep for stands in agent.log and is no failure
+        "log_files": ["logs/errors.log.2", "logs/errors.log.1", "logs/errors.log"],
         # the scanner inside Hermes, up to 0.21.5, and the plugins that took its place: a check that failed and let the command through
         "tirith_regex": r"tirith\s+(?:path\s+resolved\s+to\s+None|spawn\s+failed|timed\s+out\s+after|returned\s+unexpected\s+exit\s+code)|tirith.*scanning\s+disabled"
-                        r"|tirith:\s+scan\s+failed|ran\s+without\s+a\s+tirith\s+check",
+                        r"|tirith:\s+scan\s+failed|tirith\s+check\s+because\s+fail_closed\s+is\s+off",
         "alert_channel_label": "",         # e.g. "ops channel" — where the watchdog posts
     },
     "memory": {

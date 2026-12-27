@@ -5,6 +5,7 @@ into agent.log and into errors.log).
 """
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from datetime import datetime
@@ -47,7 +48,7 @@ class WhatIsAFailure(ScannerCase):
     def test_the_words_of_the_plugins_and_of_the_old_core(self):
         self.plugin()
         for said in ("our-tirith: scan failed: timeout after 5s", "tirith plugin: a command ran without a tirith check because fail_closed is off (not found)",
-                     "tirith spawn failed: [Errno 2]", "tirith timed out after 5s"):
+                     "tirith spawn failed: [Errno 2]", "tirith timed out after 5s", "tirith returned unexpected exit code 9"):
             self.log("errors.log", (HOUR, said))
             self.assertEqual(gen_security.tirith_failures_7d()[0], 1, said)
 
@@ -56,7 +57,15 @@ class WhatIsAFailure(ScannerCase):
         self.log("errors.log", (HOUR, "our-tirith: finding mode=approve rules=pipe_to_shell severity=HIGH"), (HOUR, "tirith plugin: kind=block action=ask"))
         self.assertEqual(gen_security.tirith_failures_7d(), (0, None))
 
+    def test_a_command_that_looks_for_the_words_is_not_a_failure(self):
+        """The agent greps its own log; Hermes writes the command down as information, and that is not in errors.log."""
+        self.plugin()
+        self.log("agent.log", (HOUR, "terminal: grep 'tirith: scan failed' logs/errors.log"))
+        self.log("errors.log", (HOUR, "something else"))
+        self.assertEqual(gen_security.tirith_failures_7d(), (0, None))
+
     def test_one_failure_in_two_files_is_one(self):
+        self.use({**self.conf, "security": {"log_files": ["logs/agent.log", "logs/errors.log"]}})
         self.plugin()
         records = [(5 * HOUR, "tirith: scan failed: a"), (4 * HOUR, "tirith: scan failed: a"), (3 * HOUR, "tirith: scan failed: a")]
         self.log("agent.log", *records)
@@ -89,17 +98,31 @@ class WhetherThereIsAScanner(ScannerCase):
 
     def test_a_scanner_that_works_is(self):
         self.log("errors.log", (HOUR, "something else"))
-        for make in (self.plugin, lambda: self.yaml("security:\n  tirith_enabled: true\n")):
+        for make in (self.plugin, lambda: self.yaml("security:\n  tirith_enabled: true\n"), lambda: self.yaml("security:\n  tirith_enabled: Yes\n"), self.by_its_folder):
             make()
             tile, attention = self.said()
             self.assertIn("0 · clean", tile)
             self.assertIn("Command scanner", attention)
 
+    def by_its_folder(self):
+        self.plugin("command-scanner")
+        (self.home / "plugins" / "command-scanner").rename(self.home / "plugins" / "tirith")
+
+    def test_settings_copied_from_the_old_example_are_not_a_scanner(self):
+        """Up to v0.20.0 the example had the words and the logs of that time. Whoever began with it has them, and has chosen nothing."""
+        self.use({**self.conf, "security": json.loads(json.dumps(gen_security.FORMER))})
+        self.log("errors.log.2", (HOUR, "tirith plugin: a command ran without a tirith check because fail_closed is off (spawn)"))
+        self.assertEqual(self.said()[0], "")
+        self.plugin()
+        self.assertEqual(gen_security.tirith_failures_7d()[0], 1, "with a scanner the words and the logs of today are used")
+        example = json.loads((ROOT / "dashboard.example.json").read_text(encoding="utf-8"))["security"]
+        self.assertFalse({"tirith_regex", "log_files"} & set(example), "a copy of a default does not follow it")
+
     def test_and_one_that_has_failed_is_an_alarm(self):
         self.plugin()
         self.log("errors.log", (HOUR, "our-tirith: scan failed: plugin error OSError"))
         tile, attention = self.said()
-        self.assertIn("1", tile)
+        self.assertRegex(tile, r"7d 1 engine failed open")
         self.assertIn("The command scanner failed : commands ran unchecked", attention)
 
     def test_a_scanner_of_another_make(self):

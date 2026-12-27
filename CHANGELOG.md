@@ -11,9 +11,10 @@
   nor the names of modules are shown.
 - **The skills the agent uses** stand above the ones nobody uses: how often in all, scheduled jobs included, and when last.
 - "Spend by model" says when a model was asked last, how much of its answers was reasoning and how much of its input came from the cache.
-- **The tile of the command scanner no longer says "0 · clean" where there is no scanner.** Hermes gave its own up in 0.21.6; now the tile is there only with a
-  plugin that has `tirith` in its name, and it knows the words such plugins use for a check that failed. A failure written into two logs is one failure, and the
-  oldest file of the log is read too.
+- **The tile of the command scanner no longer says "0 · clean" where there is no scanner.** Hermes gave its own up in 0.21.6; now the tile is there only when a
+  plugin with `tirith` in its name is switched on, and it knows the words such plugins use for a check that failed. A failure written into two logs is one
+  failure. The search goes through all three files of `errors.log` and no longer through the logs that also hold what the agent was told to do.
+- `dashboard.example.json` no longer repeats the defaults of this search; a copy of the old ones in your `dashboard.json` is taken for the defaults of today.
 
 ## v0.20.0 — 2026-12-27
 
