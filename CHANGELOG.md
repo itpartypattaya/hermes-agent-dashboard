@@ -9,6 +9,8 @@
 - Where nobody can ask systemd (Windows, macOS, the page inside Hermes), the gateway is known to run by the file it stamps every minute.
 - **Errors in the log**: which part of Hermes writes errors, how many in 14 days and on which of them, beside the tools that keep failing. Neither the texts
   nor the names of modules are shown.
+- **The skills the agent uses** stand above the ones nobody uses: how often in all, scheduled jobs included, and when last.
+- "Spend by model" says when a model was asked last, how much of its answers was reasoning and how much of its input came from the cache.
 
 ## v0.20.0 — 2026-12-27
 

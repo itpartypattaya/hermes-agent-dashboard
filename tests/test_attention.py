@@ -23,7 +23,7 @@ import hermes_words as hw
 from test_honest_numbers import DAY, HOUR, HomeCase, text  # noqa: E402
 
 from hermes_dashboard import (build, gen_approvals, gen_attention, gen_banner, gen_cron,  # noqa: E402
-                              gen_cron_history, gen_events, gen_memory_map, gen_models, gen_security,
+                              gen_cron_history, gen_events, gen_helpers, gen_memory_map, gen_models, gen_security,
                               gen_tool_failures, gen_usage)
 
 DAILY = {"kind": "cron", "expr": "0 9 * * *"}
@@ -601,6 +601,36 @@ class ModelSpendTests(HomeCase):
             self.assertRegex(text(gen_usage.build()[0] + gen_usage.build()[1]), rf"Paid fallback ≈\${real:.2f}\b", "and so says Economics")
             self.assertIn("Difference with the real bill of Claude " + ("+$7.00" if real > 3 else "−$2.00"), text(gen_models.build()))
 
+    def row(self, model, days=30) -> str:
+        """The row of a model in the table of a period."""
+        part = gen_models.build().split(f'<div class="per" data-p="{days}">', 1)[1].split("<!--per-->", 1)[0]
+        return text(re.search(rf"<tr><td>{model}<.*?</tr>", part, re.S).group(0))
+
+    def test_what_was_thought_and_what_came_from_the_cache(self):
+        self.call("1", "openai-codex", "thinker", 5, 100_000, 10_000, reasoning_tokens=2_300, cache_read_tokens=900_000)
+        self.call("2", "gemini", "plain", 2, 5_000, 400)
+        self.call("3", "gemini", "odd", 1, 0, 0, reasoning_tokens=50, cache_read_tokens=0)
+        self.assertRegex(self.row("thinker"), r"100K 10K reasoning 23% 900K 90%$")
+        self.assertRegex(self.row("plain"), r"5K 400 0$")
+        self.assertNotIn("%", self.row("odd"), "nothing to take a share of")
+        self.assertRegex(text(gen_models.build()), r"Total .*? 8 105K 10K reasoning 23% 900K 90%")
+
+    def test_a_model_used_today_in_an_old_chat_was_used_today(self):
+        """The chat of ten days ago is not in the table of the week. The one that is there must not say the model rests since then."""
+        for sid, first, last in (("old", 10 * DAY, HOUR), ("new", 5 * DAY, 4 * DAY)):
+            self.session(sid, provider="openai-codex", model="gpt-test", ago=first)
+            self.usage(sid, first=first, last=last, input_tokens=1000)
+        when = gen_models.date_fmt(gen_models.datetime.fromtimestamp(self.now - HOUR, gen_models.tz()))
+        for days in (7, 30, 0):
+            self.assertIn(f"last {when}", self.row("gpt-test", days), days)
+
+    def test_the_background_tasks_keep_their_table(self):
+        self.call("1", "openai-codex", "gpt-test", 5, 9_000, 100, reasoning_tokens=50, cache_read_tokens=9_000)
+        self.usage("1", "gemini", "gemini-x", 2, input_tokens=100, reasoning_tokens=10, cache_read_tokens=50, task="title")
+        page = text(gen_helpers.section({d: gen_helpers.collect(d) for d in (7, 30, 0)}))
+        self.assertIn("gemini-x", page)
+        self.assertNotIn("reasoning", page)
+
     def test_subscription_and_free_keys_are_not_money(self):
         self.call("1", "openai-codex", "gpt-test", 5, 9_000_000, 0, cost_status="included")
         self.call("2", "gemini", "gemini-2.5-flash", 2, 9_000_000, 0)
@@ -609,7 +639,7 @@ class ModelSpendTests(HomeCase):
         page = text(gen_models.build())
         self.assertRegex(page, r"gpt-test Primary in the subscription 5 ")
         self.assertRegex(page, r"gemini-2.5-flash free key free 2 ")
-        self.assertRegex(page, r"m-1 not described in the settings — 7 9.0M 0 0")
+        self.assertRegex(page, r"m-1 not described in the settings — 7 last \S+ 9.0M 0 0")
         self.assertRegex(page, r"model not named not described in the settings — 1 ")
         self.assertRegex(page, r"Total ≈\$0.00 15 27.0M 0 0")
         self.assertNotIn("$99", page)

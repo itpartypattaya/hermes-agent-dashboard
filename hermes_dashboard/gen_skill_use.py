@@ -1,4 +1,4 @@
-"""«Skills nobody uses» card — the skills the agent carries in its instructions and never opens.
+"""The card of the skills: the ones the agent uses, and «Skills nobody uses» — those it carries in its instructions and never opens.
 
 Hermes puts one line about every skill into the system prompt (agent/prompt_builder.py, "Skills
 index") and counts in skills/.usage.json how often each was opened (tools/skill_usage.py). What
@@ -29,6 +29,7 @@ DAY = 86400
 UNUSED_DAYS = 60
 KNOWN_DAYS = 30             # a skill that has just been installed is not "unused"
 TOP_N = 12
+USED_DAYS, USED_N = 30, 10
 SMALL = 2000                # tokens; below this the list is about order, not about savings
 
 OS_NAMES = {"macos": "darwin", "windows": "win32"}      # agent/skill_utils.py, PLATFORM_MAP
@@ -68,6 +69,28 @@ def _needed_by_jobs() -> set[str]:
     return refs
 
 
+def _usage() -> dict | None:
+    """The records of skills/.usage.json by the name of the skill; None = missing or broken."""
+    try:
+        usage = json.loads((home() / "skills" / ".usage.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return {name: rec for name, rec in usage.items() if isinstance(rec, dict)} if isinstance(usage, dict) else None
+
+
+def in_use(now: float | None = None) -> list[dict]:
+    """[{"name", "count", "last"}] of the skills used in the last 30 days, the most needed first. Apart from collect(): a new agent
+    uses skills long before any can be called unused, and which jobs there are does not matter here.
+
+    `use_count` grows with every use, by the agent, a /command or a scheduled job. Hermes keeps no days, only the sum and the last time,
+    so the page has no "times in 30 days". "plugin:name" is a skill of a plugin, whose files are elsewhere."""
+    now, usage = time.time() if now is None else now, _usage() or {}
+    here = {skill["name"] for skill in skill_files.found()}
+    out = [{"name": name, "count": rec.get("use_count"), "last": parse_ts(rec.get("last_used_at"))} for name, rec in usage.items() if name in here or ":" in name]
+    return sorted((s for s in out if s["last"] and now - s["last"] < USED_DAYS * DAY and type(s["count"]) is int and s["count"] > 0),
+                  key=lambda s: (-s["count"], -s["last"], s["name"]))
+
+
 def collect(now: float | None = None) -> dict | None:
     """{"unused": [{"name", "ours", "state", "last", "created"}], "total", "tokens", "since", "early"}.
 
@@ -75,13 +98,9 @@ def collect(now: float | None = None) -> dict | None:
     (or there are none yet): nothing can be called unused, and the empty `unused` is not good news.
     """
     now = time.time() if now is None else now
-    try:
-        usage = json.loads((home() / "skills" / ".usage.json").read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
+    usage = _usage()
+    if usage is None or (jobs_path().exists() and gen_cron.read_jobs() is None):
         return None
-    if not isinstance(usage, dict) or (jobs_path().exists() and gen_cron.read_jobs() is None):
-        return None
-    usage = {name: rec for name, rec in usage.items() if isinstance(rec, dict)}
     since = min((t for t in (parse_ts(rec.get("created_at")) for rec in usage.values()) if t), default=None)
     early = since is None or now - since < UNUSED_DAYS * DAY
     skills = _in_prompt()
@@ -115,11 +134,25 @@ def _date(t: float) -> str:
     return date_fmt(datetime.fromtimestamp(t, tz()), "%d.%m.%Y")
 
 
-def card(data: dict | None) -> str:
-    head = f'<div class="card full" id="skilluse"><div class="uhead"><h3>{esc(_("Skills nobody uses"))}</h3>'
+def card(data: dict | None, used: list[dict] | None = None) -> str:
+    """`data` is what collect() has found, `used` what in_use() has."""
+    return f'<div class="card full" id="skilluse">{_used(used) if used else ""}{_unused(data)}</div>'
+
+
+def _used(used: list[dict]) -> str:
+    chips = "".join(f'<span class="chip">{esc(s["name"])} <span class="muted">· {esc(pl(s["count"], _("{n} time|{n} times")))} · '
+                    f'{esc(date_fmt(datetime.fromtimestamp(s["last"], tz())))}</span></span>' for s in used[:USED_N])
+    more = f'<div class="ubp" style="margin-top:10px">{esc(_("…and {n} more").format(n=len(used) - USED_N))}</div>' if len(used) > USED_N else ""
+    return (f'<div class="uhead"><h3>{esc(_("Skills the agent uses"))}</h3><span class="pill p-avail">{esc(pl(len(used), _("{n} skill in 30 days|{n} skills in 30 days")))}</span></div>'
+            f'<div class="chips">{chips}</div>{more}<div class="algo" style="margin:12px 0 22px">'
+            + esc(_("Next to the name: how many times in all, scheduled jobs and commands included, and the last time.")) + '</div>')
+
+
+def _unused(data: dict | None) -> str:
+    head = f'<div class="uhead"><h3>{esc(_("Skills nobody uses"))}</h3>'
 
     def note(cls: str, pill: str, words: str) -> str:
-        return head + f'<span class="pill {cls}">{esc(pill)}</span></div><div class="algo">{esc(words)}</div></div>'
+        return head + f'<span class="pill {cls}">{esc(pill)}</span></div><div class="algo">{esc(words)}</div>'
 
     if data is None:
         return note("p-part", _("no data"), _("Skill use could not be checked: skills/.usage.json is missing or cannot be read, or cron/jobs.json is broken."))
@@ -147,4 +180,4 @@ def card(data: dict | None) -> str:
     return (head + f'<span class="pill p-part">{len(unused)} {esc(pl(data["total"], _("of {n} skill|of {n} skills")))}</span></div>'
             f'<div style="font-size:12.5px">{esc(size)}</div>{groups}<div class="algo">'
             + _("To switch a skill off, run <code>hermes skills config</code> on the server and untick it, or add its name to <code>skills.disabled</code> in config.yaml. Nothing is deleted, and it works from the next conversation on. Skills you pinned and skills used by scheduled jobs are not listed.")
-            + '</div></div>')
+            + '</div>')

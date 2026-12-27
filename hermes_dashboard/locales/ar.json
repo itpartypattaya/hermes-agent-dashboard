@@ -1912,5 +1912,10 @@
   "connection not confirmed": "الاتصال غير مؤكد",
   "logs/errors.log of Hermes is missing or cannot be read.": "ملف logs/errors.log الخاص بـ Hermes غير موجود أو تتعذر قراءته.",
   "not connected": "غير متصل",
-  "{n} channel connected|{n} channels connected": "لا قنوات متصلة|قناة واحدة متصلة|قناتان متصلتان|{n} قنوات متصلة|{n} قناة متصلة|{n} قناة متصلة"
+  "{n} channel connected|{n} channels connected": "لا قنوات متصلة|قناة واحدة متصلة|قناتان متصلتان|{n} قنوات متصلة|{n} قناة متصلة|{n} قناة متصلة",
+  "Skills the agent uses": "المهارات التي يستخدمها الوكيل",
+  "{n} skill in 30 days|{n} skills in 30 days": "لا مهارات خلال 30 يومًا|مهارة واحدة خلال 30 يومًا|مهارتان خلال 30 يومًا|{n} مهارات خلال 30 يومًا|{n} مهارة خلال 30 يومًا|{n} مهارة خلال 30 يومًا",
+  "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "بجانب الاسم: عدد المرات الإجمالي، بما فيها المهام المجدولة والأوامر، وآخر مرة.",
+  "last {d}": "آخر مرة {d}",
+  "reasoning {p}": "الاستدلال {p}"
 }

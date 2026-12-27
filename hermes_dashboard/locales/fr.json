@@ -1912,5 +1912,10 @@
   "connection not confirmed": "connexion non confirmée",
   "logs/errors.log of Hermes is missing or cannot be read.": "Le fichier logs/errors.log de Hermes est absent ou illisible.",
   "not connected": "non connecté",
-  "{n} channel connected|{n} channels connected": "{n} canal connecté|{n} canaux connectés"
+  "{n} channel connected|{n} channels connected": "{n} canal connecté|{n} canaux connectés",
+  "Skills the agent uses": "Skills que l’agent utilise",
+  "{n} skill in 30 days|{n} skills in 30 days": "{n} skill en 30 jours|{n} skills en 30 jours",
+  "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "À côté du nom : le nombre total d’utilisations, tâches planifiées et commandes comprises, et la dernière fois.",
+  "last {d}": "dernière fois {d}",
+  "reasoning {p}": "raisonnement {p}"
 }

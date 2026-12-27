@@ -1046,6 +1046,12 @@ def duration(seconds: float) -> str:
     return _("{d} d {h} h").format(d=hours // 24, h=hours % 24)
 
 
+def percent(part: float, whole: float) -> str:
+    """A small part is not nothing, and nearly all is not all."""
+    pct = round(part * 100 / whole)
+    return "<1%" if pct < 1 else f"{pct if part == whole else min(pct, 99)}%"
+
+
 def fmt_age(seconds: float) -> str:
     """'5 min ago'."""
     return _("{t} ago").format(t=duration(max(0.0, seconds)))
