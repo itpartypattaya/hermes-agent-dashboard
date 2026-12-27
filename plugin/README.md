@@ -71,13 +71,13 @@ the first page takes a build.
 
 **Reads**, in the home of the agent you are looking at: `state.db`, `cron/` (jobs and the ledger of runs), `config.yaml`,
 `SOUL.md`, `memories/`, the databases of the memory plugins and what a nightly memory review keeps in `cache/` and `dreaming.json`, `skills/`,
-`plugins/`, `pending/`, `logs/` and `.gitignore`; and the default settings of the running Hermes. Of the copies of `config.yaml` in `backups/config/` only the
+`plugins/`, `pending/`, `logs/`, `gateway_state.json` and `.gitignore`; and the default settings of the running Hermes. Of the copies of `config.yaml` in `backups/config/` only the
 chain of the reserve models is read. Outside it: the rule files Hermes itself would load in the working folder
 of the agent and above it (`.hermes.md`, `HERMES.md`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/`), and `/proc`
 (load, memory, uptime). It never opens `.env` or `auth.json`.
 
 In `state.db` that includes the results of tools and the system prompt, to count failures and to see what the prompt is made
-of. No text of a message or a prompt is put on the page: counts, sizes, times, and the names of chats, jobs,
+of. No text of a message, a prompt or an error in the logs is put on the page: counts, sizes, times, and the names of chats, jobs,
 models, tools and skills.
 
 Four things show more than that:

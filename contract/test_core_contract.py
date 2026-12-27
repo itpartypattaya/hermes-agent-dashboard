@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from hermes_dashboard import common, config, gen_cron, gen_cron_history, gen_models  # noqa: E402
-from hermes_dashboard import (gen_connectors, gen_helpers, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_tool_failures,  # noqa: E402
+from hermes_dashboard import (gen_channels, gen_connectors, gen_helpers, gen_log_errors, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_tool_failures,  # noqa: E402
                               gen_turns, gen_usage, i18n, provider_status, setting_notes, skill_files)
 from hermes_dashboard import build as dashboard_build  # noqa: E402
 
@@ -568,6 +568,57 @@ print(json.dumps({
         self.assertEqual(self.core["defaults"], [True, "edge", True, "auto", True, True, ""])
         self.assertEqual(self.core["memories"], [], "no memory comes with Hermes: `none` is right for a missing folder")
         self.assertLessEqual(set(self.core["built_in"]), gen_memory.BUILT_IN)
+
+
+class HowTheGatewayIs(unittest.TestCase):
+    """gateway_state.json and logs/errors.log are files Hermes keeps for itself: here its own code writes both."""
+
+    WRITE = """
+import logging, os, sys
+from pathlib import Path
+from gateway import status
+import hermes_logging
+status.write_runtime_status(gateway_state="running", exit_reason=None)
+status.write_runtime_status(platform="telegram", platform_state="connected", error_code=None, error_message=None)
+status.write_runtime_status(platform="line", platform_state="retrying", error_message="petunia", needs_attention=True, retrying_since="2026-12-27T00:00:00+00:00")
+status.write_runtime_status(platform="slack", platform_state="retrying", error_message="petunia")
+status.write_runtime_status(platform="webhook", platform_state="paused")
+status.write_runtime_status(platform="email", platform_state="disabled")
+hermes_logging.setup_logging(hermes_home=Path(sys.argv[1]))
+logging.getLogger("gateway.run").error("petunia")
+logging.getLogger("tools.vision_tools").warning("petunia")
+try:
+    raise ValueError("petunia")
+except ValueError:
+    logging.getLogger("telegram.ext").exception("petunia")
+logging.shutdown()
+print(status._RUNTIME_STATUS_STALE_TTL_S, status._RUNTIME_STATUS_FILE)
+"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.home = home = Path(tempfile.mkdtemp(prefix="dashboard-contract-"))
+        cls.addClassCleanup(shutil.rmtree, home, ignore_errors=True)
+        ran = subprocess.run([sys.executable, "-c", cls.WRITE, str(home)], env=environment(home), capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=300)
+        if ran.returncode:
+            raise AssertionError(ran.stderr[-6000:])
+        cls.said = ran.stdout.split()[-2:]
+        env = mock.patch.dict(os.environ, {"HERMES_HOME": str(home)})
+        env.start()
+        cls.addClassCleanup(env.stop)
+        config.set_current(config.Config({}))
+        i18n.set_lang("en")
+
+    def test_the_states_of_the_channels(self):
+        self.assertEqual(self.said, [str(gen_channels.STALE_S), gen_channels.FILE])
+        self.assertEqual({c["name"]: c["state"] for c in gen_channels.collect()},
+                         {"Telegram": gen_channels.OK, "LINE": gen_channels.DOWN, "Slack": gen_channels.UNSURE, "Webhook": gen_channels.PAUSED})
+        self.assertEqual([c["since"] for c in gen_channels.down(gen_channels.collect())], [common.parse_ts("2026-12-27T00:00:00+00:00")])
+
+    def test_the_records_of_the_log(self):
+        found = gen_log_errors.collect()
+        self.assertEqual({r["part"]: r["count"] for r in found["rows"]}, {"gateway": 1, "telegram": 1})
 
 
 class ThePluginInHermes(unittest.TestCase):

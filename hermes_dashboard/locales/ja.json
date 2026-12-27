@@ -1896,5 +1896,21 @@
   "What is saved before Hermes updates itself: quick the most important, full everything, off nothing": "Hermes が自身を更新する前に保存するもの：quick は最も重要なもの、full はすべて、off は何も保存しません",
   "Whether Hermes counts how it is used; the counts stay on the computer it runs on unless telemetry.shared_metrics.send is on": "Hermes が自身の使われ方を集計するかどうか。telemetry.shared_metrics.send がオンでない限り、データは Hermes が動いているコンピューターに残ります",
   "Whether those counts are sent to Nous; only if telemetry.shared_metrics.enabled is on": "その集計を Nous に送信するかどうか。telemetry.shared_metrics.enabled がオンの場合だけです",
-  "Search by name, meaning or value…": "名前、意味、値で検索…"
+  "Search by name, meaning or value…": "名前、意味、値で検索…",
+  "<b>{n}</b> is not connected: the agent gets no messages from there. The reason is in the log of the gateway": "<b>{n}</b> が接続されていません：エージェントはそこからのメッセージを受け取れません。原因はゲートウェイのログにあります",
+  "<b>{c}</b> channels are not connected: {n}. The reasons are in the log of the gateway": "<b>{c}</b> 個のチャンネルが接続されていません：{n}。原因はゲートウェイのログにあります",
+  "Agent and models": "エージェントとモデル",
+  "App and commands": "アプリとコマンド",
+  "Errors in the log": "ログのエラー",
+  "Hermes has written down no errors in this time.": "この期間に Hermes が記録したエラーはありません。",
+  "Other": "その他",
+  "Plugins": "プラグイン",
+  "Tools": "ツール",
+  "What Hermes itself writes into its log as an error; warnings are not counted. A single column is a one-time outburst, a row of columns is something that keeps breaking. The texts are not shown on purpose: they can hold addresses and private data. They are in logs/errors.log.": "Hermes 自身がログにエラーとして記録したものです。警告は数えません。棒が 1 本だけなら一時的な集中発生、何本も並んでいれば繰り返し起きている不具合です。本文にはアドレスや個人情報が含まれることがあるため、あえて表示していません。本文は logs/errors.log にあります。",
+  "channels": "チャンネル",
+  "channels (gateway_state.json)": "チャンネル（gateway_state.json）",
+  "connection not confirmed": "接続未確認",
+  "logs/errors.log of Hermes is missing or cannot be read.": "Hermes の logs/errors.log がないか、読み取れません。",
+  "not connected": "未接続",
+  "{n} channel connected|{n} channels connected": "{n} チャンネル接続中"
 }

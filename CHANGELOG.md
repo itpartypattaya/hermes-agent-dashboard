@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Is the agent reachable, and what keeps breaking in it.**
+
+- The tile of the gateway says how many channels are connected and names the ones that are not. An outage Hermes itself calls long, two hours unless
+  `agent.reconnect_attention_after` says otherwise, is a red line in "Needs attention"; a short break only turns the tile yellow.
+- Where nobody can ask systemd (Windows, macOS, the page inside Hermes), the gateway is known to run by the file it stamps every minute.
+- **Errors in the log**: which part of Hermes writes errors, how many in 14 days and on which of them, beside the tools that keep failing. Neither the texts
+  nor the names of modules are shown.
+
 ## v0.20.0 — 2026-12-27
 
 **Config inside Hermes says what a setting does.**
