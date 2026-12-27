@@ -1896,5 +1896,22 @@
   "What is saved before Hermes updates itself: quick the most important, full everything, off nothing": "Qué se guarda antes de que Hermes se actualice: quick, lo más importante; full, todo; off, nada",
   "Whether Hermes counts how it is used; the counts stay on the computer it runs on unless telemetry.shared_metrics.send is on": "Indica si Hermes lleva estadísticas de su uso; se quedan en el equipo donde funciona, salvo que telemetry.shared_metrics.send esté activado",
   "Whether those counts are sent to Nous; only if telemetry.shared_metrics.enabled is on": "Indica si esos recuentos se envían a Nous; solo si telemetry.shared_metrics.enabled está activado",
-  "Search by name, meaning or value…": "Buscar por nombre, significado o valor…"
+  "Search by name, meaning or value…": "Buscar por nombre, significado o valor…",
+  "<b>{n}</b> is not connected: the agent gets no messages from there. The reason is in the log of the gateway": "<b>{n}</b> no está conectado: el agente no recibe mensajes de ahí. El motivo está en el registro del gateway",
+  "<b>{c}</b> channels are not connected: {n}. The reasons are in the log of the gateway": "<b>{c}</b> canales no están conectados: {n}. Los motivos están en el registro del gateway",
+  "Agent and models": "Agente y modelos",
+  "App and commands": "Aplicación y comandos",
+  "Errors in the log": "Errores en el registro",
+  "Hermes has written down no errors in this time.": "Hermes no ha anotado ningún error en este tiempo.",
+  "Other": "Otros",
+  "Plugins": "Plugins",
+  "Tools": "Herramientas",
+  "What Hermes itself writes into its log as an error; warnings are not counted. A single column is a one-time outburst, a row of columns is something that keeps breaking. The texts are not shown on purpose: they can hold addresses and private data. They are in logs/errors.log.": "Lo que el propio Hermes anota en su registro como error; las advertencias no se cuentan. Una sola columna es un episodio aislado; varias columnas indican algo que falla una y otra vez. Los textos no se muestran a propósito: pueden contener direcciones y datos privados. Están en logs/errors.log.",
+  "channels": "canales",
+  "channels (gateway_state.json)": "canales (gateway_state.json)",
+  "connection not confirmed": "conexión sin confirmar",
+  "logs/errors.log of Hermes is missing or cannot be read.": "El archivo logs/errors.log de Hermes no existe o no se puede leer.",
+  "not connected": "sin conexión",
+  "{n} channel connected|{n} channels connected": "{n} canal conectado|{n} canales conectados",
+  "Part of Hermes": "Parte de Hermes"
 }

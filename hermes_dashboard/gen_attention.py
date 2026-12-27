@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from datetime import datetime
 
-from . import gen_approvals, gen_cron_history, gen_memory_work, gen_rules, gen_security, gen_tool_failures, provider_status
+from . import gen_approvals, gen_channels, gen_cron_history, gen_memory_work, gen_rules, gen_security, gen_tool_failures, provider_status
 from .common import duration, esc, fmt_age, parse_ts, tz
 from .config import current
 from .gen_cron import job_problems, read_jobs, strip_name
@@ -23,7 +23,7 @@ RED, AMBER = "var(--no)", "var(--part)"
 
 
 def collect(gateway: str, disk, ram, ledger, pending, tools, now: float | None = None, quota=(),
-            rules=(), memwork=()) -> dict:
+            rules=(), memwork=(), channels=()) -> dict:
     """Everything the block says, without a word of any language: collected once per build.
     `ledger`, `pending`, `tools` and `quota` are what their own cards show; None = could not be read."""
     now = time.time() if now is None else now
@@ -44,7 +44,7 @@ def collect(gateway: str, disk, ram, ledger, pending, tools, now: float | None =
             "ledger": ledger, "skipped": gen_cron_history.never_ran(ledger, jobs, now - SKIPPED_SHOWN_S),
             "scanner_set": tirith_set, "scanner": gen_security.tirith_failures_7d() if tirith_set else None,
             "auth_ok": provider_status.checked(), "bill_lost": provider_status.bill_without_key(), "pending": pending, "tools": tools, "quota": quota,
-            "rules": rules, "memwork": memwork}
+            "rules": rules, "memwork": memwork, "channels": channels}
 
 
 def _names(rows) -> str:
@@ -62,6 +62,12 @@ def items(d: dict) -> list[dict]:
         add("gateway", RED, _("<b>Gateway is not running</b>: the agent does not answer in the chats"), "over", "tiles", _("Gateway"))
     elif d["gateway"] == "warn":
         add("gateway", AMBER, _("<b>Gateway is starting</b>: if it stays so, it keeps crashing"), "over", "tiles", _("Gateway"))
+    lost = gen_channels.down(d.get("channels"))
+    if lost:
+        since = [c["since"] for c in lost if c["since"] is not None]
+        add("channels", RED, (_("<b>{n}</b> is not connected: the agent gets no messages from there. The reason is in the log of the gateway") if len(lost) == 1 else
+                              _("<b>{c}</b> channels are not connected: {n}. The reasons are in the log of the gateway")).format(
+            c=len(lost), n=_names([(c["name"], None) for c in lost])), "over", "tiles", _("channels"), d["now"] - min(since) if since else None)
     for of, label, share, warn in (("disk", _("Server disk"), d["disk"], DISK_WARN), ("ram", _("Server RAM"), d["ram"], FULL)):
         if share is not None and share >= warn:
             add(of, RED if share >= FULL else AMBER, _("<b>{what}</b> is {p}% full").format(what=label, p=round(share)),
@@ -145,6 +151,10 @@ def unchecked(d: dict) -> list[str]:
     out = []
     if d["gateway"] == "na":
         out.append(_("Gateway state"))
+    if d.get("channels", ()) is None:
+        out.append(_("channels (gateway_state.json)"))
+    if gen_channels.unsure(d.get("channels")):
+        out.append(gen_channels.unsure(d["channels"]))
     if d["disk"] is None:
         out.append(_("server disk"))
     if d["ram"] is None:
@@ -174,7 +184,8 @@ def fine(d: dict, todo: list[dict]) -> list[str]:
     """What was really checked and is in order. What could not be checked is in unchecked(), never here."""
     troubled = {i["of"] for i in todo}
     return [label for of, label, known in (
-        ("gateway", "Gateway", d["gateway"] == "ok"), ("disk", _("server disk"), d["disk"] is not None),
+        ("gateway", "Gateway", d["gateway"] == "ok"), ("channels", _("channels"), gen_channels.fine(d.get("channels"))),
+        ("disk", _("server disk"), d["disk"] is not None),
         ("ram", _("server memory"), d["ram"] is not None and d["ram"] < DISK_WARN),
         ("cron", _("cron jobs"), d["jobs_ok"] and d["ledger"] is not None), ("delivery", _("delivery to the chats"), d["jobs_ok"]),
         ("scanner", _("command scanner"), d["scanner"] is not None),

@@ -1939,5 +1939,22 @@
   "What is saved before Hermes updates itself: quick the most important, full everything, off nothing": "Что сохраняется перед обновлением Hermes: quick — самое важное, full — всё, off — ничего",
   "Whether Hermes counts how it is used; the counts stay on the computer it runs on unless telemetry.shared_metrics.send is on": "Считает ли Hermes, как им пользуются; данные остаются на компьютере, где он работает, если не включён telemetry.shared_metrics.send",
   "Whether those counts are sent to Nous; only if telemetry.shared_metrics.enabled is on": "Отправляются ли эти данные в Nous; только если включён telemetry.shared_metrics.enabled",
-  "Search by name, meaning or value…": "Поиск по названию, смыслу или значению…"
+  "Search by name, meaning or value…": "Поиск по названию, смыслу или значению…",
+  "<b>{n}</b> is not connected: the agent gets no messages from there. The reason is in the log of the gateway": "<b>{n}</b> не на связи: оттуда агент не получает сообщений. Причина — в логе Gateway",
+  "<b>{c}</b> channels are not connected: {n}. The reasons are in the log of the gateway": "Каналы не на связи (<b>{c}</b>): {n}. Причины — в логе Gateway",
+  "Agent and models": "Агент и модели",
+  "App and commands": "Приложение и команды",
+  "Errors in the log": "Ошибки в логе",
+  "Hermes has written down no errors in this time.": "За это время Hermes не записал ни одной ошибки.",
+  "Other": "Прочее",
+  "Plugins": "Плагины",
+  "Tools": "Инструменты",
+  "What Hermes itself writes into its log as an error; warnings are not counted. A single column is a one-time outburst, a row of columns is something that keeps breaking. The texts are not shown on purpose: they can hold addresses and private data. They are in logs/errors.log.": "То, что сам Hermes записал в лог как ошибку; предупреждения не считаются. Один столбик — разовый всплеск, несколько столбиков — что-то ломается снова и снова. Тексты не показаны намеренно: в них бывают адреса и личные данные. Они лежат в logs/errors.log.",
+  "channels": "каналы",
+  "channels (gateway_state.json)": "каналы (gateway_state.json)",
+  "connection not confirmed": "связь не подтверждена",
+  "logs/errors.log of Hermes is missing or cannot be read.": "Файла logs/errors.log нет, или его не удалось прочитать.",
+  "not connected": "не на связи",
+  "{n} channel connected|{n} channels connected": "{n} канал подключён|{n} канала подключены|{n} каналов подключено",
+  "Part of Hermes": "Часть Hermes"
 }

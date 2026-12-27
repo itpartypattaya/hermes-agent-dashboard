@@ -590,6 +590,21 @@ def demo_answers(rows: list, now: float) -> list:
     return [(r[0], min(r[4] + 120 * n, now)) for r in rows for n in range(r[15])]
 
 
+def demo_health(home: Path) -> None:
+    """The state of the channels and the log of errors, as a running gateway leaves them."""
+    now = datetime.now(timezone.utc)
+    writer = {"writer_pid": 4242, "writer_start_time": 1000}
+    (home / "gateway_state.json").write_text(json.dumps({
+        "pid": 4242, "start_time": 1000, "gateway_state": "running", "exit_reason": None, "updated_at": now.isoformat(),
+        "platforms": {"telegram": {"state": "connected", **writer}, "line": {"state": "connected", **writer}, "discord": {"state": "retrying", **writer}}}), encoding="utf-8")
+    here = datetime.now()
+    errors = [(hours, "WARNING", "gateway.run") for hours in (15 * 24, 14.5 * 24)] + [(9 * 24 + n / 60, "ERROR", "discord.gateway") for n in range(23)]
+    errors += [(day * 24 + 3, "ERROR", "tools.vision_tools") for day in (1, 2, 4, 5, 6, 8, 11)] + [(30, "ERROR", "cron.scheduler"), (31, "ERROR", "cron.scheduler")]
+    (home / "logs" / "errors.log").write_text("".join(
+        "%s,000 %s %s: demo\n" % ((here - timedelta(hours=h)).strftime("%Y-%m-%d %H:%M:%S"), level, module)
+        for h, level, module in sorted(errors, reverse=True)), encoding="utf-8")
+
+
 def build_home(home: Path) -> None:
     (home / "cache").mkdir(parents=True, exist_ok=True)
     (home / "memories").mkdir(exist_ok=True)
@@ -601,6 +616,7 @@ def build_home(home: Path) -> None:
     demo_ledger(home / "cron" / "executions.db")
     (home / "logs").mkdir(exist_ok=True)
     (home / "logs" / "agent.log").write_text("2026-01-01 00:00:00 INFO demo agent started\n", encoding="utf-8")
+    demo_health(home)
     for kind, ages in (("memory", (4 * 86400, 86400, 3600)), ("skills", (2 * 86400,))):
         (home / "pending" / kind).mkdir(parents=True, exist_ok=True)
         for i, age in enumerate(ages):

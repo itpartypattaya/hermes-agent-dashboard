@@ -206,7 +206,7 @@ def _saved(y: dict) -> dict:
 
 
 def _missing_in(channels) -> str:
-    names = sorted("CLI" if c == "cli" else _channel_name(c) for c in channels)
+    names = sorted("CLI" if c == "cli" else channel_name(c) for c in channels)
     return " " + _("Not available in: {where}.").format(where=", ".join(names)) if names else ""
 
 
@@ -465,7 +465,7 @@ def build_plugins(cfg: Config, y: dict, lang: str) -> list[dict]:
 
 # ── channels ──────────────────────────────────────────────────────────
 
-def _channel_name(key: str) -> str:
+def channel_name(key: str) -> str:
     return (CHANNELS.get(key) or LEFT_CHANNELS.get(key) or (key,))[0]
 
 
@@ -517,7 +517,7 @@ def build_channels(cfg: Config, y: dict, lang: str) -> list[dict]:
         if name in ("webhook", "whatsapp") and c["state"] == ON:
             key = ""                            # the variable is the switch, not a key
         ds = _("The adapter comes with Hermes.") if name in CHANNELS else _("The adapter is a plugin.")
-        cards.append(_card(_channel_name(name), _("channel"), c["state"], _desc(cfg, f"channel:{name}", lang, ds), sources.get(name, 0),
+        cards.append(_card(channel_name(name), _("channel"), c["state"], _desc(cfg, f"channel:{name}", lang, ds), sources.get(name, 0),
                            key or (_("the settings of the channel") if c["state"][0] == "unknown" else "")))
     rest = [CHANNELS[n][0] for n in CHANNELS if n not in named]
     if rest:

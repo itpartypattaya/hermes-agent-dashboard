@@ -1896,5 +1896,22 @@
   "What is saved before Hermes updates itself: quick the most important, full everything, off nothing": "ما يُحفظ قبل أن يحدّث Hermes نفسه: quick يحفظ الأهم، وfull يحفظ كل شيء، وoff لا يحفظ شيئًا",
   "Whether Hermes counts how it is used; the counts stay on the computer it runs on unless telemetry.shared_metrics.send is on": "يحدد ما إذا كان Hermes يجمع إحصاءات عن استخدامه؛ وتبقى على الجهاز الذي يعمل عليه ما لم يكن telemetry.shared_metrics.send مفعّلًا",
   "Whether those counts are sent to Nous; only if telemetry.shared_metrics.enabled is on": "يحدد ما إذا كانت تلك الإحصاءات تُرسَل إلى Nous؛ فقط إذا كان telemetry.shared_metrics.enabled مفعّلًا",
-  "Search by name, meaning or value…": "ابحث بالاسم أو المعنى أو القيمة…"
+  "Search by name, meaning or value…": "ابحث بالاسم أو المعنى أو القيمة…",
+  "<b>{n}</b> is not connected: the agent gets no messages from there. The reason is in the log of the gateway": "<b>{n}</b> غير متصل: لا يتلقى الوكيل أي رسائل من هناك. السبب في سجل البوابة",
+  "<b>{c}</b> channels are not connected: {n}. The reasons are in the log of the gateway": "القنوات غير المتصلة (<b>{c}</b>): {n}. الأسباب في سجل البوابة",
+  "Agent and models": "الوكيل والنماذج",
+  "App and commands": "التطبيق والأوامر",
+  "Errors in the log": "الأخطاء في السجل",
+  "Hermes has written down no errors in this time.": "لم يسجّل Hermes أي خطأ خلال هذه المدة.",
+  "Other": "أخرى",
+  "Plugins": "الإضافات",
+  "Tools": "الأدوات",
+  "What Hermes itself writes into its log as an error; warnings are not counted. A single column is a one-time outburst, a row of columns is something that keeps breaking. The texts are not shown on purpose: they can hold addresses and private data. They are in logs/errors.log.": "ما يسجّله Hermes نفسه في سجله على أنه خطأ؛ ولا تُحسب التحذيرات. العمود الواحد موجة عابرة، أما عدة أعمدة فتعني عطلًا يتكرر. لا تُعرض النصوص عمدًا: فقد تحوي عناوين وبيانات خاصة. وهي موجودة في logs/errors.log.",
+  "channels": "القنوات",
+  "channels (gateway_state.json)": "القنوات (gateway_state.json)",
+  "connection not confirmed": "الاتصال غير مؤكد",
+  "logs/errors.log of Hermes is missing or cannot be read.": "ملف logs/errors.log الخاص بـ Hermes غير موجود أو تتعذر قراءته.",
+  "not connected": "غير متصلة",
+  "{n} channel connected|{n} channels connected": "لا قنوات متصلة|قناة واحدة متصلة|قناتان متصلتان|{n} قنوات متصلة|{n} قناة متصلة|{n} قناة متصلة",
+  "Part of Hermes": "جزء من Hermes"
 }

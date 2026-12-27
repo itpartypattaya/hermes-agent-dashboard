@@ -93,6 +93,20 @@ def atomic_write(target: Path, data, mode: int = 0o644) -> None:
         raise
 
 
+_RECORD = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d{3} (DEBUG|INFO|WARNING|ERROR|CRITICAL)(?: \[[^\]]*\])? ([^\s:]+): ")
+
+
+def log_records(path: Path):
+    """(time, level, module) of every record in a log of Hermes (hermes_logging.py, _LOG_FORMAT). The text of a record and the
+    lines of a traceback under it are passed over. The times there are those of the machine, not of `timezone.offset_hours`."""
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            m = _RECORD.match(line)
+            at = parse_ts(m.group(1)) if m else None
+            if at is not None:
+                yield at, m.group(2), m.group(3)
+
+
 def home() -> Path:
     return current().home
 
