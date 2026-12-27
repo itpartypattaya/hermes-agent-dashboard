@@ -79,6 +79,8 @@ class TheTile(ChannelCase):
             self.assertIn("1 channel connected · connection not confirmed: Telegram", text(tile), state)
             self.assertIn('class="kpi warn"', tile, state)
             self.assertNotIn("Telegram is not connected", self.attention(html), state)
+            self.assertIn("connection not confirmed: Telegram", self.attention(html), "it is named among what could not be checked")
+            self.assertNotIn("Nothing needs", self.attention(html), state)
 
     def test_what_the_owner_has_stopped_is_no_trouble(self):
         """The flag of an outage stays in the file when the channel is switched off afterwards."""
@@ -160,6 +162,12 @@ class WhatCannotBeTrusted(ChannelCase):
     def test_a_channel_an_earlier_run_has_left_behind(self):
         self.state({"telegram": self.channel(), "line": self.channel(writer_pid=17), "slack": self.channel(writer_start_time=5)})
         self.assertIn("1 channel connected", text(self.page()[0]))
+
+    def test_the_start_of_one_process_told_a_second_apart(self):
+        """macOS moves the time of its boot a little. Hermes stamps the head of the file every minute and a channel only when it changes."""
+        for drift, there in ((150, True), (-150, True), (100_000, False)):
+            self.state({"telegram": self.channel("fatal", writer_start_time=STARTED + drift)})
+            self.assertEqual("not connected: Telegram" in text(self.page()[0]), there, drift)
 
     def test_a_system_that_does_not_say_when_a_process_began(self):
         """Then Hermes writes null at one place or at both. A channel that is down must not vanish over it."""

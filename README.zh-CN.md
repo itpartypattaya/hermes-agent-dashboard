@@ -262,8 +262,8 @@ EOF
 | 智能体能回忆起的事实 | 记忆地图的导出（标签页开启时） |
 | cron 时间轴、任务状态、看门狗、空运行节省 | `cron/jobs.json` + `crontab -l` |
 | 能力地图：模型、视觉/STT/TTS、MCP 服务器、插件、渠道、网络、技能 | `config.yaml`、`plugins/`、`skills/`；最近 30 天用过什么：`state.db` 中的调用和消息，以及 `skills/.usage.json`。从不打开 `.env` 和 `auth.json` |
-| Gateway 状态、运行时长、负载、磁盘、内存 | systemd 和 `/proc` |
-| 渠道 | `gateway_state.json`，Gateway 每分钟更新一次：名称、状态和起始时间；超过两分钟的文件不予采信。只有 Hermes 自己认为中断过久时才报警：`agent.reconnect_attention_after` 秒之后，默认两小时 |
+| Gateway 状态、运行时长、负载、磁盘、内存 | systemd 和 `/proc`；没有 systemd 时，只要 Gateway 仍在更新 `gateway_state.json` 就算在运行 |
+| 渠道 | `gateway_state.json`，Gateway 每分钟更新一次：名称、状态和起始时间；超过两分钟的文件不予采信。渠道已放弃重连或无法启动时立即报警；其余情况要等 Hermes 自己认为中断过久：`agent.reconnect_attention_after` 秒之后，默认两小时 |
 | 最近的同步和部署 | 自动同步日志和 `git log` |
 | 真实 $ | 账单导出 CSV 或服务商的 Cost API，缓存在 `cache/` 下。服务商只提供三十天；对于“全部时间”，仪表盘会保存每个有账单的日子，没有账单的日子则估算 |
 | 已删除会话的用量 | `cache/dashboard-usage.db`，由仪表盘自己维护 |

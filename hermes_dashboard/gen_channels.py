@@ -14,6 +14,7 @@ from .gen_connectors import channel_name
 from .i18n import _, pl
 
 FILE = "gateway_state.json"
+DRIFT = 200                 # gateway/status.py, START_TIME_DRIFT_TOLERANCE: macOS tells the start of one process a second or two apart
 STALE_S = 120               # gateway/status.py, _RUNTIME_STATUS_STALE_TTL_S: a file older than that has no living writer
 ALIVE = ("running", "degraded")     # degraded = no channel has connected yet; a watchdog that ends the process writes it with a reason
 OK, UNSURE, DOWN, PAUSED = "ok", "unsure", "down", "paused"
@@ -49,7 +50,8 @@ def collect(now: float | None = None):
 
 def _of_another_run(channel: dict, doc: dict) -> bool:
     """Where the system does not tell when a process began, Hermes writes null, and only the number is left to compare."""
-    return any(None not in (mine, its) and mine != its for mine, its in ((channel.get(f"writer_{k}"), doc.get(k)) for k in ("pid", "start_time")))
+    pid, began, its = channel.get("writer_pid"), channel.get("writer_start_time"), doc.get("start_time")
+    return pid not in (None, doc.get("pid")) or isinstance(began, int) and isinstance(its, int) and abs(began - its) > DRIFT
 
 
 def down(channels) -> list[dict]:
@@ -64,6 +66,12 @@ def look(channels) -> str:
 
 def fine(channels) -> bool:
     return not look(channels) and any(c["state"] == OK for c in channels or ())
+
+
+def unsure(channels) -> str:
+    """For the line of what could not be checked: a yellow tile above "nothing needs you" would be two answers."""
+    names = [c["name"] for c in channels or () if c["state"] == UNSURE]
+    return f'{_("connection not confirmed")}: {", ".join(names)}' if names else ""
 
 
 def words(channels) -> str:
