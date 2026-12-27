@@ -11,6 +11,9 @@
   nor the names of modules are shown.
 - **The skills the agent uses** stand above the ones nobody uses: how often in all, scheduled jobs included, and when last.
 - "Spend by model" says when a model was asked last, how much of its answers was reasoning and how much of its input came from the cache.
+- **The tile of the command scanner no longer says "0 · clean" where there is no scanner.** Hermes gave its own up in 0.21.6; now the tile is there only with a
+  plugin that has `tirith` in its name, and it knows the words such plugins use for a check that failed. A failure written into two logs is one failure, and the
+  oldest file of the log is read too.
 
 ## v0.20.0 — 2026-12-27
 

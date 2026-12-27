@@ -315,7 +315,7 @@ the settings page.
 | `chats`, `sources` | chat_id → name, `sessions.source` → caption |
 | `usage` | OAuth groups (SQL LIKE), tool-name grouping, the STT log pattern |
 | `cron` | nightly-consolidation job id, watchdog tiles, owner prefixes to strip, timeline categories, system crontab lines to plot |
-| `security` | rules file, evals file, bullets per language, scanner regex and the logs to search (`log_files`), alert channel label |
+| `security` | rules file, evals file, bullets per language, the words of a scanner that failed (`tirith_regex`) and the logs to search (`log_files`), alert channel label. Hermes has had no scanner of its own since 0.21.6: the tile is there with a plugin that has `tirith` in its name, or with a `tirith_regex` of your own |
 | `memory` | bounded file paths, limit fallbacks, backup branch label |
 | `connectors` | per-key descriptions and curated extra cards for the capability map |
 | `views` | whether to build the config map and the capability map at all, `memory_map` (default off) for the memory map tab; `web_fonts` (default on) toggles the Google Fonts link |

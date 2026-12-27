@@ -1,7 +1,7 @@
 """«Security and shield» — only what is measurable.
 
-  • Tirith fail-open events over 7 days — grep of the logs with the same regex the
-    watchdog script uses (security.tirith_regex); 0 = the engine never failed open.
+  • Tirith fail-open events over 7 days — grep of the logs for security.tirith_regex; 0 = the
+    engine never failed open. Hermes itself has no scanner since 0.21.6: one is there only as a plugin.
   • Watchdog statuses (security/cron.watchdogs) — from cron/jobs.json.
   • Shield file — last git change date; Tirith flags from config.yaml.
   • Prompt-injection evals — number of scenarios in security.evals_path.
@@ -15,27 +15,39 @@ import re
 import subprocess
 from datetime import datetime, timedelta
 
-from .common import duration, esc, home, kpi, parse_ts, sec, tz, yaml_get
-from .config import current
+from . import gen_connectors
+from .common import duration, esc, home, kpi, parse_ts, recall, sec, tz, yaml_get
+from .config import DEFAULTS, current
 from .gen_cron import failed_status, job_problems, read_jobs
 from .i18n import _, date_fmt, lang
 
 
 def scanner_configured() -> bool:
-    return bool(current().get("security.tirith_regex", "") or "")
+    """Whether there is a scanner that could fail: a plugin with tirith in its name that is switched on, the one an old Hermes had
+    inside, or another that the owner has given words of its own in security.tirith_regex."""
+    words = str(current().get("security.tirith_regex", "") or "")
+    if words != DEFAULTS["security"]["tirith_regex"]:
+        return bool(words)
+    return yaml_get("security.tirith_enabled", "") == "true" or recall(("scanner",), _scanner_plugin)
+
+
+def _scanner_plugin() -> bool:
+    plugins = gen_connectors._installed()
+    ours = [(p, names) for p, names in zip(plugins, gen_connectors._identities(plugins)) if "tirith" in p["key"].lower()]
+    settings = gen_connectors.load_yaml_config() if ours else {}
+    return any(settings is None or gen_connectors._plugin_state(p, names, settings) == gen_connectors.ON for p, names in ours)
 
 
 def tirith_failures_7d() -> tuple[int, float | None] | None:
     """(failures in 7 days, time of the last dated one); None: no detector, no logs to search, or a
     log that cannot be read while the others hold nothing: "0 · clean" would be a guess."""
     cfg = current()
-    rx_s = str(cfg.get("security.tirith_regex", "") or "")
-    if not rx_s:
+    if not scanner_configured():
         return None
-    rx = re.compile(rx_s, re.IGNORECASE)
+    rx = re.compile(str(cfg.get("security.tirith_regex")), re.IGNORECASE)
     cutoff = datetime.now() - timedelta(days=7)
     line_re = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
-    n, last, seen, unread = 0, None, False, False
+    failures, last, seen, unread = set(), None, False, False      # Hermes writes one warning into agent.log and into errors.log
     for name in cfg.get("security.log_files", []):
         at = None               # a line without a date continues the record above it
         try:
@@ -45,18 +57,19 @@ def tirith_failures_7d() -> tuple[int, float | None] | None:
                     m = line_re.match(line)
                     if m:
                         try:
-                            at = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")
+                            at = datetime.fromisoformat(m.group(1))      # six files of five megabytes: strptime took most of the time
                         except ValueError:
                             pass
                     if not rx.search(line) or (at is not None and at < cutoff):
                         continue
                     if at is not None:
                         last = max(last or 0.0, at.timestamp())
-                    n += 1
+                    failures.add((at, line.strip()))
         except FileNotFoundError:
             continue
         except OSError:
             unread = True
+    n = len(failures)
     return (n, last) if n or (seen and not unread) else None
 
 
@@ -121,8 +134,8 @@ def build() -> str:
 
     cards = ""
     shield = str(cfg.get("security.shield_file", "") or "")
-    en = yaml_get("tirith_enabled", "")
-    fo = yaml_get("tirith_fail_open", "")
+    en = yaml_get("security.tirith_enabled", "")
+    fo = yaml_get("security.tirith_fail_open", "")
     bullets = cfg.list_text(cfg.get("security.shield_bullets", {}), lang())
     if shield or bullets or en:
         lis = "".join(f"<li>{b}</li>" for b in bullets)

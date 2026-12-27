@@ -231,7 +231,7 @@ class PageCase(HomeCase):
         self.write("evals/evals.json", json.dumps({"evals": [1, 2, 3]}))
         self.write("logs/agent.log", "2026-12-20 10:00:00 Transcribed 4 s\n")
         self.write("config.yaml", (self.home / "config.yaml").read_text(encoding="utf-8")
-                   + "tirith_enabled: true\ntirith_fail_open: true\n")
+                   + "security:\n  tirith_enabled: true\n  tirith_fail_open: true\n")
         self.write("cache/quota.json", json.dumps({"plan": "Plus", "fetched_at": self.iso(60), "windows": [
             {"key": "session", "label": "session window", "remaining_percent": 60, "reset_at": self.iso(-3 * 3600)},
             {"key": "weekly", "label": "weekly window", "remaining_percent": 20, "reset_at": self.iso(-4 * DAY)}]}))
