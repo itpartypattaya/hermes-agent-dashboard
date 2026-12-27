@@ -16,10 +16,11 @@ import subprocess
 from datetime import datetime, timedelta
 
 from . import gen_connectors
-from .common import duration, esc, home, kpi, parse_ts, recall, sec, tz, yaml_get
+from .common import duration, esc, home, kpi, parse_ts, read_text_safe, recall, sec, tz, yaml_get
 from .config import DEFAULTS, current
 from .gen_cron import failed_status, job_problems, read_jobs
 from .i18n import _, date_fmt, lang
+from .skill_files import yaml_block, yaml_list
 
 
 # The defaults up to v0.20.0. They stood in dashboard.example.json, and a copy of them is not the owner's own choice.
@@ -43,10 +44,12 @@ def scanner_configured() -> bool:
 
 
 def _scanner_plugin() -> bool:
+    """The two lists are read without a YAML library: a python without one must not take a plugin that is off for one that is on."""
+    lists = yaml_block(read_text_safe(home() / "config.yaml"), "plugins")
+    enabled, disabled = (set(yaml_list(lists, key)) for key in ("enabled", "disabled"))
     plugins = gen_connectors._installed()
-    ours = [(p, names) for p, names in zip(plugins, gen_connectors._identities(plugins)) if "tirith" in f'{p["key"]} {p["folder"].name}'.lower()]
-    settings = gen_connectors.load_yaml_config() if ours else {}
-    return any(settings is None or gen_connectors._plugin_state(p, names, settings) == gen_connectors.ON for p, names in ours)
+    return any("tirith" in f'{p["key"]} {p["folder"].name}'.lower() and names & enabled and not names & disabled
+               for p, names in zip(plugins, gen_connectors._identities(plugins)))
 
 
 def tirith_failures_7d() -> tuple[int, float | None] | None:

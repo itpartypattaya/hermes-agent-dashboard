@@ -10,6 +10,7 @@ import sys
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -103,6 +104,17 @@ class WhetherThereIsAScanner(ScannerCase):
             tile, attention = self.said()
             self.assertIn("0 · clean", tile)
             self.assertIn("Command scanner", attention)
+
+    def test_a_python_without_a_yaml_library_knows_it_too(self):
+        """As on the servers of the tests, and at an owner whose system python builds the page."""
+        with mock.patch.object(gen_security.gen_connectors, "load_yaml_config", return_value=None):
+            for on in (True, False):
+                self.plugin(on=on)
+                self.use(self.conf)
+                self.assertEqual(gen_security.scanner_configured(), on)
+            self.yaml("plugins:\n  enabled: [our-tirith, other]\n  disabled: [our-tirith]\n")
+            self.use(self.conf)
+            self.assertFalse(gen_security.scanner_configured(), "the list of the disabled is stronger")
 
     def by_its_folder(self):
         self.plugin("command-scanner")
