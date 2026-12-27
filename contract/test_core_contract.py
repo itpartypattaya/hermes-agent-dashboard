@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from hermes_dashboard import common, config, gen_cron, gen_cron_history, gen_models  # noqa: E402
-from hermes_dashboard import (gen_channels, gen_connectors, gen_helpers, gen_log_errors, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_tool_failures,  # noqa: E402
+from hermes_dashboard import (gen_channels, gen_connectors, gen_helpers, gen_log_errors, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_skill_use, gen_tool_failures,  # noqa: E402
                               gen_turns, gen_usage, i18n, provider_status, setting_notes, skill_files)
 from hermes_dashboard import build as dashboard_build  # noqa: E402
 
@@ -570,8 +570,8 @@ print(json.dumps({
         self.assertLessEqual(set(self.core["built_in"]), gen_memory.BUILT_IN)
 
 
-class HowTheGatewayIs(unittest.TestCase):
-    """gateway_state.json and logs/errors.log are files Hermes keeps for itself: here its own code writes both."""
+class WhatHermesKeepsForItself(unittest.TestCase):
+    """gateway_state.json, logs/errors.log and skills/.usage.json: here its own code writes all three."""
 
     WRITE = """
 import logging, os, sys
@@ -592,6 +592,9 @@ try:
 except ValueError:
     logging.getLogger("telegram.ext").exception("petunia")
 logging.shutdown()
+from tools import skill_usage
+for _ in range(3):
+    skill_usage.bump_use("mail")
 print(status._RUNTIME_STATUS_STALE_TTL_S, status._RUNTIME_STATUS_FILE)
 """
 
@@ -615,6 +618,11 @@ print(status._RUNTIME_STATUS_STALE_TTL_S, status._RUNTIME_STATUS_FILE)
         self.assertEqual({c["name"]: c["state"] for c in gen_channels.collect()},
                          {"Telegram": gen_channels.OK, "LINE": gen_channels.DOWN, "Slack": gen_channels.UNSURE, "Webhook": gen_channels.PAUSED})
         self.assertEqual([c["since"] for c in gen_channels.down(gen_channels.collect())], [common.parse_ts("2026-12-27T00:00:00+00:00")])
+
+    def test_the_use_of_a_skill(self):
+        (self.home / "skills" / "mail").mkdir(parents=True, exist_ok=True)
+        (self.home / "skills" / "mail" / "SKILL.md").write_text("---\nname: mail\ndescription: d\n---\n", encoding="utf-8")
+        self.assertEqual([(s["name"], s["count"]) for s in gen_skill_use.in_use()], [("mail", 3)])
 
     def test_the_records_of_the_log(self):
         found = gen_log_errors.collect()

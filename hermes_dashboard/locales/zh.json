@@ -1946,5 +1946,10 @@
   "logs/errors.log of Hermes is missing or cannot be read.": "Hermes 的 logs/errors.log 不存在或无法读取。",
   "not connected": "未连接",
   "{n} channel connected|{n} channels connected": "{n} 个渠道已连接",
+  "Skills the agent uses": "智能体在用的技能",
+  "{n} skill in 30 days|{n} skills in 30 days": "30 天内 {n} 个技能",
+  "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "名称旁边是累计使用次数（包括定时任务和命令）以及最近一次使用的日期。",
+  "last {d}": "最近 {d}",
+  "reasoning {p}": "推理 {p}",
   "Part of Hermes": "Hermes 的部分"
 }

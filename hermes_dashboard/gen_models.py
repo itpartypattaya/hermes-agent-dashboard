@@ -6,15 +6,17 @@ cards; what no setting describes is listed without a price and stays out of the 
 """
 from __future__ import annotations
 
-from .common import (connect_ro, esc, former_reserves, fmt_tok, fmt_usd, free_cond, num, on_free_key, price_of, primary, primary_cond, provider_cond,
-                     provider_name, reserves, reserves_stated, sec, unlisted)
+from datetime import datetime
+
+from .common import (connect_ro, esc, former_reserves, fmt_tok, fmt_usd, free_cond, num, on_free_key, percent, price_of, primary, primary_cond, provider_cond,
+                     provider_name, reserves, reserves_stated, sec, today, tz, unlisted)
 from . import periods
 from .config import current
 from .gen_usage import agg_where, has_plan, has_tariff, invoice, judge, main_entry, tariff_only, usage_rows
-from .i18n import _
+from .i18n import _, date_fmt
 
 ROWS = 8
-_SUMS = ("calls", "in_tok", "out_tok", "cache")
+_SUMS = ("calls", "in_tok", "out_tok", "reason", "cache")
 
 
 def cut(db, by: tuple, only: str = "1", days: int = 30) -> list[tuple]:
@@ -85,6 +87,11 @@ def collect(db, days: int = 30) -> tuple[list[dict], list[dict]]:
     return sorted(out, key=lambda r: (-r["calls"], r["model"])), bills
 
 
+def whose(r: dict) -> tuple:
+    """One model may be asked through a free key and through a provider nobody has described: both have no owner, and are two rows."""
+    return r["model"], r["owner"], r["kind"]
+
+
 def model_cell(r: dict) -> str:
     owner = r["owner"] or {"free": _("free key"), "unknown": _("not described in the settings")}.get(r["kind"], "")
     return f'{esc(r["model"] or _("model not named"))}<span class="sm">{esc(owner)}</span>'
@@ -105,18 +112,32 @@ def build() -> str:
         found = periods.each("models", lambda days: collect(db, days))
     finally:
         db.close()
-    return sec(_("Spend by model"), _("adds up to the cards of this tab"), periods.per(lambda days: _card(*found[days], days) if found[days] else periods.failed(days)), sec_id="models")
+    # A chat counts in the period it began in, but a model used today in an old chat was used today: the last time is that of all the usage.
+    last: dict = {}
+    for r in (r for each in found.values() if each for r in each[0]):
+        last[whose(r)] = max(last.get(whose(r), 0), r["last"] or 0)
+    return sec(_("Spend by model"), _("adds up to the cards of this tab"), periods.per(lambda days: _card(*found[days], days, last) if found[days] else periods.failed(days)), sec_id="models")
 
 
-def _card(rows: list[dict], bills: list[dict], days: int) -> str:
+def _card(rows: list[dict], bills: list[dict], days: int, last: dict) -> str:
     head = f'<div class="card full"><div class="cxpt">{esc(periods.name(days))}</div>'
     if not rows and not bills:
         return head + f'<div class="algo">{esc(_("No model was asked anything in this period."))}</div></div>'
 
+    rows = [{**r, "reason": min(r["reason"], r["out_tok"])} for r in rows]      # a part of the answer, whatever a provider reports
+
     def line(label: str, r: dict, money: str, cls: str = "") -> str:
         # money second: on a phone the last columns are behind the edge
-        return (f'<tr{cls}><td>{label}</td><td>{esc(money)}</td><td>{num(r["calls"])}</td><td>{fmt_tok(r["in_tok"])}</td>'
-                f'<td>{fmt_tok(r["out_tok"])}</td><td class="muted">{fmt_tok(r["cache"])}</td></tr>')
+        at = last.get(whose(r)) if "model" in r else None       # a sum has none
+        day = datetime.fromtimestamp(at, tz()) if at else None
+        used = _("last {d}").format(d=date_fmt(day, "%d.%m" if (today() - day.date()).days < 300 else "%d.%m.%Y")) if day else ""
+        thought = _("reasoning {p}").format(p=percent(r["reason"], r["out_tok"])) if r["reason"] and r["out_tok"] else ""
+        cached = percent(r["cache"], r["cache"] + r["in_tok"]) if r["cache"] else ""
+        return (f'<tr{cls}><td>{label}</td><td>{esc(money)}</td><td>{num(r["calls"])}{small(used)}</td><td>{fmt_tok(r["in_tok"])}</td>'
+                f'<td>{fmt_tok(r["out_tok"])}{small(thought)}</td><td class="muted">{fmt_tok(r["cache"])}{small(cached)}</td></tr>')
+
+    def small(words: str) -> str:
+        return f'<span class="sm">{esc(words)}</span>' if words else ""
 
     def summed(part: list[dict]) -> dict:
         return {k: sum(r[k] for r in part) for k in _SUMS}

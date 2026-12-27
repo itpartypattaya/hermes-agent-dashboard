@@ -327,6 +327,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
     log_errors = _safe("log-errors", gen_log_errors.collect, None, detail=False)
     helpers = {days: _safe("helpers", lambda: gen_helpers.collect(days), None) for days in periods.PERIODS}
     skill_use = _safe("skill-use", gen_skill_use.collect, None)
+    skills_used = _safe("skills-used", gen_skill_use.in_use, None)
     turns = _safe("turns", gen_turns.collect, None)
     quota = _safe("quota-forecast", quota_history.forecast, None)
     prompt = _safe("prompt", gen_prompt.collect, None, detail=False)
@@ -376,7 +377,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
                          _safe("answers", lambda: gen_turns.card(turns)),
                          _safe("tool-failures", lambda: gen_tool_failures.card(tools)),
                          _safe("log-errors-card", lambda: gen_log_errors.card(log_errors)),
-                         _safe("skills-unused", lambda: gen_skill_use.card(skill_use)),
+                         _safe("skills-unused", lambda: gen_skill_use.card(skill_use, skills_used)),
                          _safe("year", gen_year.card)))
         deltas = history.badges(change)
         usage, analytics = _safe("usage", gen_usage.build, ("", ""))

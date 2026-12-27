@@ -1956,5 +1956,10 @@
   "logs/errors.log of Hermes is missing or cannot be read.": "Файла logs/errors.log нет, или его не удалось прочитать.",
   "not connected": "не на связи",
   "{n} channel connected|{n} channels connected": "{n} канал подключён|{n} канала подключены|{n} каналов подключено",
+  "Skills the agent uses": "Навыки, которыми агент пользуется",
+  "{n} skill in 30 days|{n} skills in 30 days": "{n} навык за 30 дней|{n} навыка за 30 дней|{n} навыков за 30 дней",
+  "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "Рядом с названием — сколько раз всего, вместе с запусками по расписанию и командами, и когда в последний раз.",
+  "last {d}": "посл. {d}",
+  "reasoning {p}": "рассуждение {p}",
   "Part of Hermes": "Часть Hermes"
 }

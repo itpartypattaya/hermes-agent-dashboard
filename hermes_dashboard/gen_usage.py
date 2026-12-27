@@ -48,7 +48,7 @@ AGG_SQL = """
            count(*) n, coalesce(sum(included),0) included, coalesce(sum(own_server(base_url)),0) own,
            coalesce(sum(CASE WHEN cost_usd IS NULL AND NOT included AND NOT own_server(base_url)
                              THEN api_call_count END),0) no_price,
-           coalesce(max(base_url),'') url
+           coalesce(max(base_url),'') url, max(last_seen) last
     FROM {source}
     WHERE ({cond}) AND {active} AND {since} >= strftime('%s','now',?)
 """

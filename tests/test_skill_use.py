@@ -263,6 +263,79 @@ class CannotSay(SkillCase):
         self.assertIn("has not counted anything", su.card(d))
 
 
+class InUse(SkillCase):
+    """The upper half of the card. The numbers are the ones Hermes keeps: a sum and the last time, no days."""
+
+    def used(self):
+        self.save()
+        return su.in_use(self.now)
+
+    def test_the_most_needed_first_and_only_of_this_month(self):
+        self.skill("mail", used=2, use_count=40)
+        self.skill("school", used=0, use_count=122, view_count=35)      # a scheduled job loads it without opening it
+        self.skill("listings", used=80, use_count=101)
+        self.skill("idle")
+        self.assertEqual([(s["name"], s["count"]) for s in self.used()], [("school", 122), ("mail", 40)])
+        said = text(su.card(su.collect(self.now), self.used()))
+        self.assertIn("Skills the agent uses 2 skills in 30 days", said)
+        self.assertIn("school · 122 times · " + su.date_fmt(datetime.fromtimestamp(self.now, su.tz())), said)
+        self.assertLess(said.index("mail"), said.index("Skills nobody uses"))
+        self.assertIn("listings", said.split("Skills nobody uses", 1)[1], "it has been left alone for eighty days")
+
+    def test_what_is_gone_is_not_shown_and_a_skill_of_a_plugin_is(self):
+        self.record("deleted", used=1, use_count=9)
+        self.skill(".archive/parked", used=1, use_count=8, state="archived")
+        self.record("social:reader", used=1, use_count=7)
+        self.record("gone:reader", used=1, use_count=6)
+        self.record("web-brave-free:find", used=1, use_count=5)      # of a plugin that comes with Hermes
+        plugin = self.home / "plugins" / "social"
+        plugin.mkdir(parents=True)
+        (plugin / "plugin.yaml").write_text("name: social\nversion: 1.0.0\ndescription: d\n", encoding="utf-8")
+        self.assertEqual([s["name"] for s in self.used()], ["social:reader", "web-brave-free:find"])
+
+    def test_a_new_agent_and_a_broken_list_of_jobs_do_not_hide_it(self):
+        self.usage = {}
+        self.skill("mail", created=5, used=1, use_count=3)
+        said = text(su.card(self.collect(), self.used()))
+        self.assertIn("mail · 3 times", said)
+        self.assertIn("too early to judge", said)
+        (self.home / "cron" / "jobs.json").write_text('{"jobs": [{"sk', encoding="utf-8")
+        said = text(su.card(self.collect(), self.used()))
+        self.assertIn("mail · 3 times", said)
+        self.assertIn("cron/jobs.json is broken", said)
+
+    def test_odd_records_and_no_records(self):
+        self.assertEqual(su.in_use(self.now), [])
+        for i, bad in enumerate((None, "12", True, 0, -4)):
+            self.skill(f"odd{i}", used=1, use_count=bad)
+        self.usage["text"] = "text"
+        self.assertEqual(self.used(), [])
+        self.assertNotIn("Skills the agent uses", su.card(self.collect(), self.used()))
+
+    def test_ten_names_and_how_many_more(self):
+        for i in range(14):
+            self.skill(f"s{i:02}", used=1, use_count=50 - i)
+        page = su.card(self.collect(), self.used())
+        self.assertEqual(page.count('class="chip"'), 10)
+        self.assertIn("…and 4 more", text(page))
+
+    def test_names_are_escaped(self):
+        self.file("odd", name="<b>x</b>")
+        self.record("<b>x</b>", used=1, use_count=2)
+        page = su.card(self.collect(), self.used())
+        self.assertNotIn("<b>x</b>", page)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt; ", page)
+
+    def test_a_job_that_names_a_skill_by_its_folder(self):
+        """Hermes counts it under the folder and the agent's own openings under the name: it is one skill."""
+        self.skill("mail/inbox", used=9, use_count=4)
+        self.record("mail/inbox", used=2, use_count=30)
+        self.skill("mail/digest", used=None)
+        self.record("mail/digest", used=1, use_count=5)
+        self.assertEqual([(s["name"], s["count"], round((self.now - s["last"]) / DAY)) for s in self.used()], [("inbox", 34, 2), ("digest", 5, 1)])
+        self.assertEqual(self.names(), [], "nor is it one nobody uses")
+
+
 class Card(SkillCase):
     def test_twelve_names_and_how_many_more(self):
         for i in range(9):

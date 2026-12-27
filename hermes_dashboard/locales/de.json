@@ -1913,5 +1913,10 @@
   "logs/errors.log of Hermes is missing or cannot be read.": "logs/errors.log von Hermes fehlt oder ist nicht lesbar.",
   "not connected": "nicht verbunden",
   "{n} channel connected|{n} channels connected": "{n} Kanal verbunden|{n} Kanäle verbunden",
+  "Skills the agent uses": "Skills, die der Agent nutzt",
+  "{n} skill in 30 days|{n} skills in 30 days": "{n} Skill in 30 Tagen|{n} Skills in 30 Tagen",
+  "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "Neben dem Namen: wie oft insgesamt, geplante Jobs und Befehle eingeschlossen, und wann zuletzt.",
+  "last {d}": "zuletzt {d}",
+  "reasoning {p}": "Reasoning {p}",
   "Part of Hermes": "Teil von Hermes"
 }
