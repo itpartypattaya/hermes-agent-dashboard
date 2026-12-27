@@ -9,7 +9,7 @@ follows from the core, v1.1.0:
   * opening a skill (the agent, a /command, a scheduled job) adds to `use_count`, for a skill of any
     origin. A built-in skill gets its record with the first opening, so no record = never opened.
 
-Left out of the count: skills shown only under a condition (GATES) — the page cannot tell when it
+Left out of the count of unused ones: skills shown only under a condition (GATES) — the page cannot tell when it
 holds — and skills from plugins, projects and skills.external_dirs, which are not in this folder.
 """
 from __future__ import annotations
@@ -79,14 +79,17 @@ def _usage() -> dict | None:
 
 
 def in_use(now: float | None = None) -> list[dict]:
-    """[{"name", "count", "last"}] of the skills used in the last 30 days, the most needed first. Apart from collect(): a new agent
+    """[{"name", "count", "last"}] of the skills used in the last 30 days, the most used ever first. Apart from collect(): a new agent
     uses skills long before any can be called unused, and which jobs there are does not matter here.
 
     `use_count` grows with every use, by the agent, a /command or a scheduled job. Hermes keeps no days, only the sum and the last time,
-    so the page has no "times in 30 days". "plugin:name" is a skill of a plugin, whose files are elsewhere."""
+    so the page has no "times in 30 days". "plugin:name" is a skill of a plugin; its record outlives the plugin. A skill of
+    skills.external_dirs is not here, its folder is not read."""
     now, usage = time.time() if now is None else now, _usage() or {}
     here = {skill["name"] for skill in skill_files.found()}
-    out = [{"name": name, "count": rec.get("use_count"), "last": parse_ts(rec.get("last_used_at"))} for name, rec in usage.items() if name in here or ":" in name]
+    plugins = set().union(gen_connectors.BUNDLED, *gen_connectors._identities(gen_connectors._installed()))
+    out = [{"name": name, "count": rec.get("use_count"), "last": parse_ts(rec.get("last_used_at"))} for name, rec in usage.items() 
+           if name in here or name.partition(":")[0] in plugins and ":" in name]
     return sorted((s for s in out if s["last"] and now - s["last"] < USED_DAYS * DAY and type(s["count"]) is int and s["count"] > 0),
                   key=lambda s: (-s["count"], -s["last"], s["name"]))
 

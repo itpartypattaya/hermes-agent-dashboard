@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .common import (connect_ro, esc, former_reserves, fmt_tok, fmt_usd, free_cond, num, on_free_key, percent, price_of, primary, primary_cond, provider_cond,
-                     provider_name, reserves, reserves_stated, sec, tz, unlisted)
+                     provider_name, reserves, reserves_stated, sec, today, tz, unlisted)
 from . import periods
 from .config import current
 from .gen_usage import agg_where, has_plan, has_tariff, invoice, judge, main_entry, tariff_only, usage_rows
@@ -87,6 +87,11 @@ def collect(db, days: int = 30) -> tuple[list[dict], list[dict]]:
     return sorted(out, key=lambda r: (-r["calls"], r["model"])), bills
 
 
+def whose(r: dict) -> tuple:
+    """One model may be asked through a free key and through a provider nobody has described: both have no owner, and are two rows."""
+    return r["model"], r["owner"] or r["kind"]
+
+
 def model_cell(r: dict) -> str:
     owner = r["owner"] or {"free": _("free key"), "unknown": _("not described in the settings")}.get(r["kind"], "")
     return f'{esc(r["model"] or _("model not named"))}<span class="sm">{esc(owner)}</span>'
@@ -109,8 +114,8 @@ def build() -> str:
         db.close()
     # A chat counts in the period it began in, but a model used today in an old chat was used today: the last time is that of all the usage.
     last: dict = {}
-    for r in found[0][0] if found[0] else []:
-        last[r["model"], r["owner"]] = max(last.get((r["model"], r["owner"]), 0), r["last"] or 0)
+    for r in (r for each in found.values() if each for r in each[0]):
+        last[whose(r)] = max(last.get(whose(r), 0), r["last"] or 0)
     return sec(_("Spend by model"), _("adds up to the cards of this tab"), periods.per(lambda days: _card(*found[days], days, last) if found[days] else periods.failed(days)), sec_id="models")
 
 
@@ -121,8 +126,9 @@ def _card(rows: list[dict], bills: list[dict], days: int, last: dict) -> str:
 
     def line(label: str, r: dict, money: str, cls: str = "") -> str:
         # money second: on a phone the last columns are behind the edge
-        at = last.get((r.get("model"), r.get("owner")))          # not of a sum
-        used = _("last {d}").format(d=date_fmt(datetime.fromtimestamp(at, tz()))) if at else ""
+        at = last.get(whose(r)) if "model" in r else None       # a sum has none
+        day = datetime.fromtimestamp(at, tz()) if at else None
+        used = _("last {d}").format(d=date_fmt(day, "%d.%m" if (today() - day.date()).days < 300 else "%d.%m.%Y")) if day else ""
         thought = _("reasoning {p}").format(p=percent(min(r["reason"], r["out_tok"]), r["out_tok"])) if r["reason"] and r["out_tok"] else ""
         cached = percent(r["cache"], r["cache"] + r["in_tok"]) if r["cache"] else ""
         return (f'<tr{cls}><td>{label}</td><td>{esc(money)}</td><td>{num(r["calls"])}{small(used)}</td><td>{fmt_tok(r["in_tok"])}</td>'
