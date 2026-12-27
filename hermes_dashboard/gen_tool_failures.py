@@ -24,7 +24,7 @@ import time
 from datetime import datetime, timedelta
 
 from . import gen_usage
-from .common import connect_ro, esc, tz
+from .common import connect_ro, esc, percent, tz
 from .i18n import _, date_fmt, pl
 from .strip import day_strip
 
@@ -272,11 +272,6 @@ def _by_day(row: dict) -> str:
             + f' <span class="pill {"p-part" if row["loud"] else "p-avail"}">{esc(on)}</span>')
 
 
-def _share(count: int, calls: int) -> str:
-    pct = round(count * 100 / calls)
-    return "<1%" if pct < 1 else f"{pct if count == calls else min(pct, 99)}%"
-
-
 def card(rows: list[dict] | None) -> str:
     head = f'<div class="card full" id="toolfail"><div class="uhead"><h3>{esc(_("Repeating tool failures"))}</h3>'
     if rows is None:
@@ -289,7 +284,7 @@ def card(rows: list[dict] | None) -> str:
         body = "".join(
             f'<tr><td title="{esc(r["tool"])}">{esc(gen_usage.pretty_tool(r["tool"]))}</td>'
             f'<td style="text-align:start">{esc(kind_label(r["kind"], r["code"]))}</td>'
-            f'<td><b>{r["count"]}</b></td><td>{esc(_share(r["count"], r["calls"]))}</td>'
+            f'<td><b>{r["count"]}</b></td><td>{esc(percent(r["count"], r["calls"]))}</td>'
             f'<td class="muted">{date_fmt(datetime.fromtimestamp(r["last"], tz()), "%d.%m %H:%M")}</td>'
             f'<td style="white-space:nowrap">{_by_day(r)}</td></tr>'
             for r in rows[:TOP_N])

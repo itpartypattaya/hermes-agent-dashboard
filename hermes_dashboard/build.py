@@ -19,8 +19,8 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from . import (embedded, gen_advice, gen_approvals, gen_attention, gen_banner, gen_connectors, gen_cron, gen_cron_history,
-               gen_events, gen_helpers, gen_memory_map, gen_memory_work, gen_models, gen_prompt, gen_rules, gen_security,
+from . import (embedded, gen_advice, gen_approvals, gen_attention, gen_banner, gen_channels, gen_connectors, gen_cron, gen_cron_history,
+               gen_events, gen_helpers, gen_log_errors, gen_memory_map, gen_memory_work, gen_models, gen_prompt, gen_rules, gen_security,
                gen_settings_file, gen_skill_use, gen_tool_failures, gen_turns, gen_usage, gen_year, history, periods, provider_status, quota_history, render, sysinfo,
                usage_history)
 from .common import (active, atomic_write, bills, deliberate_paid, esc, fallback, fill_zone, fmt_tok, home, lost_zone,
@@ -137,11 +137,13 @@ def view_overview(cfg: Config, k: dict, deltas: dict, host: dict, lang: str) -> 
     dot = host["dot"]
     pulse = "pip on" if host["gwcls"] == "ok" else "pip"
     load = load_class(host["load"], host["cores"])
+    channels = gen_channels.words(host["channels"])
     return (
         '<section class="view on" id="v-over">'
         + top + host["attention"]
         + '<div class="kpis prime" id="tiles">'
-        f'<div class="kpi {host["gwcls"]}"><div class="l"><span class="{pulse}" style="background:{dot}"></span>Gateway</div><div class="v">{esc(host["gwt"])}</div><div class="x">{_("uptime")} {esc(host["up"])}</div></div>'
+        f'<div class="kpi {gen_channels.look(host["channels"]) or host["gwcls"]}"><div class="l"><span class="{pulse}" style="background:{dot}"></span>Gateway</div><div class="v">{esc(host["gwt"])}</div>'
+        f'<div class="x">{_("uptime")} {esc(host["up"])}{" · " + esc(channels) if channels else ""}</div></div>'
         f'<div class="kpi"><div class="l">{_("Sessions · 7 days")}</div><div class="v">{s(k["SESS7"])}</div><div class="x">{_("with a model call")} · cron: {s(k["CRON7"])} · {_("no answer")}: {s(k["PASSIVE7"])} {deltas.get("sess7", "")}</div></div>'
         f'<div class="kpi {fbclass}"><div class="l">{_("Fallback · 7 days")}</div><div class="v">{esc(fb)}</div><div class="x">{esc(fb_sub)} {deltas.get("fallback7", "")}</div></div>'
         f'<div class="kpi info"><div class="l">{_("Input · 7 days")}</div><div class="v">{tok(k["TOK7_IN"])}</div><div class="x">cron: {tok(k["TOK7_CRON"])} {deltas.get("input7d", "")}</div></div>'
@@ -292,10 +294,15 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
         "fallback7": k.get("FALLBACK7"), "sess7": k.get("SESS7"),
     }), {})
     gw = _safe("gateway", sysinfo.gateway_state, "")
+    channels = _safe("channels", gen_channels.collect, None, detail=False)
+    if gw in ("", "unknown") and isinstance(channels, list):
+        gw = "active"           # no systemd here to ask, but the gateway has stamped its file a moment ago
     sha, commit = ("—", "—") if cfg.data else _safe("git", sysinfo.git_head, ("—", "—"))
     _text, diskp = _safe("disk", sysinfo.disk, ("—", None))
     _text, ramp = _safe("ram", sysinfo.ram, ("—", None))
     gwcls, gwdot = sysinfo.gateway_look(gw)
+    if gwcls != "ok":
+        channels = ()           # killed a moment ago, it still calls them connected; and that it is down is said already
     every = _safe("cron-freq", lambda: next(filter(None, map(sysinfo.cron_every_minutes, ("hermes-agent-dashboard", "hermes-dashboard", "dashboard-gen"))), 0), 0)
     skills = _safe("skills", gen_connectors.own_skills, [])
     # The memory map asks for its snapshot once per build (it is the same in
@@ -317,8 +324,10 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
     ledger = _safe("cron-ledger", gen_cron_history.read_ledger, None)
     pending = _safe("pending", gen_approvals.collect, None)
     tools = _safe("tool-results", gen_tool_failures.collect, None)
+    log_errors = _safe("log-errors", gen_log_errors.collect, None, detail=False)
     helpers = {days: _safe("helpers", lambda: gen_helpers.collect(days), None) for days in periods.PERIODS}
     skill_use = _safe("skill-use", gen_skill_use.collect, None)
+    skills_used = _safe("skills-used", gen_skill_use.in_use, None)
     turns = _safe("turns", gen_turns.collect, None)
     quota = _safe("quota-forecast", quota_history.forecast, None)
     prompt = _safe("prompt", gen_prompt.collect, None, detail=False)
@@ -326,7 +335,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
     memwork = _safe("memory-work", lambda: gen_memory_work.collect(cfg), None, detail=False)
     advice = _safe("advice", lambda: gen_advice.collect(helpers[30], tools, skill_use, turns, quota), None)
     attention = _safe("attention", lambda: gen_attention.collect(gwcls, diskp, ramp, ledger, pending, tools, quota=quota,
-                                                                 rules=rules, memwork=memwork), None)
+                                                                 rules=rules, memwork=memwork, channels=channels), None)
     # without the ledger "nothing was skipped" is only what nobody has checked
     skipped = attention["skipped"] if attention and (ledger is not None or attention["skipped"]) else None
     written: list[Path] = []
@@ -335,7 +344,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
             continue
         set_lang(lang)
         host = {
-            "dot": gwdot, "gwcls": gwcls,
+            "dot": gwdot, "gwcls": gwcls, "channels": channels,
             "gwt": _("running") if gw == "active" else sysinfo.state_label(gw),
             "up": _safe("uptime", sysinfo.uptime_text, "—"),
             "load": _safe("load", sysinfo.loadavg, "—"),
@@ -367,7 +376,8 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
         cards = "".join((_safe("prompt-card", lambda: gen_prompt.card(prompt)),
                          _safe("answers", lambda: gen_turns.card(turns)),
                          _safe("tool-failures", lambda: gen_tool_failures.card(tools)),
-                         _safe("skills-unused", lambda: gen_skill_use.card(skill_use)),
+                         _safe("log-errors-card", lambda: gen_log_errors.card(log_errors)),
+                         _safe("skills-unused", lambda: gen_skill_use.card(skill_use, skills_used)),
                          _safe("year", gen_year.card)))
         deltas = history.badges(change)
         usage, analytics = _safe("usage", gen_usage.build, ("", ""))
