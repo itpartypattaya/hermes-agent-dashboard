@@ -1955,5 +1955,6 @@
   "connection not confirmed": "связь не подтверждена",
   "logs/errors.log of Hermes is missing or cannot be read.": "Файла logs/errors.log нет, или его не удалось прочитать.",
   "not connected": "не на связи",
-  "{n} channel connected|{n} channels connected": "{n} канал подключён|{n} канала подключены|{n} каналов подключено"
+  "{n} channel connected|{n} channels connected": "{n} канал подключён|{n} канала подключены|{n} каналов подключено",
+  "Part of Hermes": "Часть Hermes"
 }

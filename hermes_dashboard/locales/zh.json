@@ -1945,5 +1945,6 @@
   "connection not confirmed": "连接未确认",
   "logs/errors.log of Hermes is missing or cannot be read.": "Hermes 的 logs/errors.log 不存在或无法读取。",
   "not connected": "未连接",
-  "{n} channel connected|{n} channels connected": "{n} 个渠道已连接"
+  "{n} channel connected|{n} channels connected": "{n} 个渠道已连接",
+  "Part of Hermes": "Hermes 的部分"
 }

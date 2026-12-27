@@ -20,8 +20,8 @@ OK, UNSURE, DOWN, PAUSED = "ok", "unsure", "down", "paused"
 
 
 def collect(now: float | None = None):
-    """[{"name", "state", "since"}] of the channels that are switched on; () = Hermes keeps no such file here (an old one, or a
-    profile another gateway serves); None = the file is there and says nothing one can trust."""
+    """[{"name", "state", "since"}] of the channels that are switched on; () = no gateway keeps such a file here: an old Hermes, or a
+    profile another gateway serves, where the file of the time before may lie; None = the file is there and says nothing one can trust."""
     now = time.time() if now is None else now
     try:
         doc = json.loads((home() / FILE).read_text(encoding="utf-8-sig"))
@@ -29,6 +29,8 @@ def collect(now: float | None = None):
         return ()
     except (OSError, ValueError):
         return None
+    if isinstance(doc, dict) and doc.get("gateway_state") in ("stopped", "startup_failed"):
+        return ()
     if not isinstance(doc, dict) or doc.get("gateway_state") not in ALIVE or doc.get("exit_reason") or now - (parse_ts(doc.get("updated_at")) or 0) > STALE_S:
         return None
     channels = doc.get("platforms", {})
@@ -37,20 +39,31 @@ def collect(now: float | None = None):
     out = []
     for name, c in sorted(channels.items()):
         # "work:telegram" belongs to another profile; a row of an earlier run stays in the file until the channel reports again
-        if ":" in name or c.get("state") == "disabled" or any(c.get(f"writer_{k}") not in (None, doc.get(k)) for k in ("pid", "start_time")):
+        if ":" in name or c.get("state") == "disabled" or _of_another_run(c, doc):
             continue
         # the state first: the flag stays behind when the owner pauses a channel or switches it off
-        state = {"connected": OK, "paused": PAUSED, "fatal": DOWN}.get(c.get("state")) or (DOWN if c.get("needs_attention") is True else UNSURE)
+        state = {"connected": OK, "paused": PAUSED, "fatal": DOWN}.get(str(c.get("state"))) or (DOWN if c.get("needs_attention") is True else UNSURE)
         out.append({"name": channel_name(name), "state": state, "since": parse_ts(c.get("retrying_since")) if state == DOWN else None})
     return out
+
+
+def _of_another_run(channel: dict, doc: dict) -> bool:
+    """Where the system does not tell when a process began, Hermes writes null, and only the number is left to compare."""
+    return any(None not in (mine, its) and mine != its for mine, its in ((channel.get(f"writer_{k}"), doc.get(k)) for k in ("pid", "start_time")))
 
 
 def down(channels) -> list[dict]:
     return [c for c in channels or () if c["state"] == DOWN]
 
 
-def troubled(channels) -> bool:
-    return any(c["state"] in (DOWN, UNSURE) for c in channels or ())
+def look(channels) -> str:
+    """The class of the tile: as bad as the worst channel. "" when none is in trouble."""
+    states = {c["state"] for c in channels or ()}
+    return "no" if DOWN in states else "warn" if UNSURE in states else ""
+
+
+def fine(channels) -> bool:
+    return not look(channels) and any(c["state"] == OK for c in channels or ())
 
 
 def words(channels) -> str:

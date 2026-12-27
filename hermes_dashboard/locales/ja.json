@@ -1912,5 +1912,6 @@
   "connection not confirmed": "接続未確認",
   "logs/errors.log of Hermes is missing or cannot be read.": "Hermes の logs/errors.log がないか、読み取れません。",
   "not connected": "未接続",
-  "{n} channel connected|{n} channels connected": "{n} チャンネル接続中"
+  "{n} channel connected|{n} channels connected": "{n} チャンネル接続中",
+  "Part of Hermes": "Hermes の部分"
 }

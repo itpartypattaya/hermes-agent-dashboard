@@ -77,7 +77,7 @@ of the agent and above it (`.hermes.md`, `HERMES.md`, `AGENTS.md`, `CLAUDE.md`, 
 (load, memory, uptime). It never opens `.env` or `auth.json`.
 
 In `state.db` that includes the results of tools and the system prompt, to count failures and to see what the prompt is made
-of. No text of a message, a prompt or an error in the logs is put on the page: counts, sizes, times, and the names of chats, jobs,
+of. No text of a message, a prompt or an error in the logs is put on the page: counts, sizes, times, and the names of chats, channels, jobs,
 models, tools and skills.
 
 Four things show more than that:

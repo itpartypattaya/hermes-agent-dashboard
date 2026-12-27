@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_honest_numbers import HOUR, HomeCase, text  # noqa: E402
+from test_honest_numbers import DAY, HOUR, HomeCase, text  # noqa: E402
 
 from hermes_dashboard import build, i18n, sysinfo  # noqa: E402
 
@@ -48,6 +48,10 @@ class ChannelCase(HomeCase):
         html = next(p for p in out.glob("index*.html")).read_text(encoding="utf-8")
         return re.search(r'<div class="kpi [^"]*"><div class="l"><span class="pip.*?</div></div>', html, re.S).group(0), html
 
+    def in_order(self, html: str) -> str:
+        """The names under "Needs attention" that were checked and are fine."""
+        return text(html.split('class="att-ok"', 1)[1].split("</div>", 1)[0]).lower()
+
     def attention(self, html: str) -> str:
         return text(html.split('id="attention"', 1)[1].split('id="tiles"', 1)[0])
 
@@ -59,10 +63,17 @@ class TheTile(ChannelCase):
         self.assertIn("3 channels connected", text(tile))
         self.assertIn('class="kpi ok"', tile)
         self.assertNotIn("not connected", self.attention(html))
+        self.assertIn("channels", self.in_order(html))
+
+    def test_in_order_is_only_what_is(self):
+        """The tile and the list of what was checked and is fine must not say two things."""
+        for channel in (self.channel("retrying"), self.channel("fatal"), self.channel("paused")):
+            self.state({"telegram": channel})
+            self.assertNotIn("channels", self.in_order(self.page()[1]), channel["state"])
 
     def test_a_channel_that_is_looking_for_its_connection_is_named_and_raises_no_alarm(self):
         """Hermes tries again by itself; a page built in the middle of a short break must not cry."""
-        for state in ("retrying", "connecting", "disconnected", "a_word_of_a_later_hermes"):
+        for state in ("retrying", "connecting", "disconnected", "a_word_of_a_later_hermes", ["connected"]):
             self.state({"telegram": self.channel(state, error_message=PRIVATE), "line": self.channel()})
             tile, html = self.page()
             self.assertIn("1 channel connected · connection not confirmed: Telegram", text(tile), state)
@@ -91,6 +102,7 @@ class TheAlarm(ChannelCase):
         self.state({"telegram": self.channel("retrying", needs_attention=True, retrying_since=self.iso(3 * HOUR), error_message=PRIVATE), "line": self.channel()})
         tile, html = self.page()
         self.assertIn("not connected: Telegram", text(tile))
+        self.assertIn('class="kpi no"', tile)
         said = self.attention(html)
         self.assertIn("Telegram is not connected: the agent gets no messages from there", said)
         self.assertIn("3 h ago", said)
@@ -107,6 +119,22 @@ class TheAlarm(ChannelCase):
         self.state({"telegram": self.channel("fatal"), "line": self.channel("fatal")}, gateway_state="degraded")
         self.assertIn("2 channels are not connected: LINE, Telegram", self.attention(self.page()[1]))
 
+    def test_many_at_once(self):
+        """Three names and the time of the longest outage."""
+        self.state({n: self.channel("retrying", needs_attention=True, retrying_since=self.iso(h * HOUR)) for h, n in enumerate(("discord", "line", "slack", "telegram"), 3)})
+        said = self.attention(self.page()[1])
+        self.assertIn("4 channels are not connected: Discord, LINE, Slack…", said)
+        self.assertIn("6 h ago", said)
+
+    def test_in_a_mirrored_language(self):
+        self.use({**self.conf, "i18n": {"languages": ["ar"], "default": "ar"}})
+        self.state({"telegram": self.channel("fatal"), "line": self.channel()})
+        tile, html = self.page(lang="ar")
+        self.assertIn('dir="rtl"', html)
+        for part in (tile, html.split('id="attention"', 1)[1].split('id="tiles"', 1)[0]):
+            self.assertIn("Telegram", part)
+            self.assertNotIn("connected", part)
+
     def test_no_reason_gets_onto_the_page_or_into_the_log(self):
         self.state({"telegram": self.channel("fatal", error_code="aunt-petunia", error_message=PRIVATE, listener_base="http://10.9.8.7")}, exit_reason=None)
         _tile, html = self.page()
@@ -119,9 +147,9 @@ class WhatCannotBeTrusted(ChannelCase):
         good = {"telegram": self.channel()}
         cases = {"stale": lambda: self.state(good, ago=600), "cut": lambda: self.write('{"pid": 42, "platf'), "empty": lambda: self.write(""),
                  "a list": lambda: self.write("[]"), "odd channels": lambda: self.state(["telegram"]), "an odd channel": lambda: self.state({"telegram": "connected"}),
-                 "an odd state": lambda: self.state({"telegram": self.channel(["connected"])}), "no time": lambda: self.state(good, updated_at=None),
-                 "stopped": lambda: self.state(good, gateway_state="stopped"),
-                 "the watchdog has ended it": lambda: self.state(good, gateway_state="degraded", exit_reason="event_loop_stalled")}
+                 "no time": lambda: self.state(good, updated_at=None),
+                 "the watchdog has ended it": lambda: self.state(good, gateway_state="degraded", exit_reason="loop_liveness_watchdog"),
+                 "killed from outside": lambda: self.state(good, exit_reason="unexpected_signal")}
         for name, make in cases.items():
             make()
             tile, html = self.page()
@@ -133,6 +161,12 @@ class WhatCannotBeTrusted(ChannelCase):
         self.state({"telegram": self.channel(), "line": self.channel(writer_pid=17), "slack": self.channel(writer_start_time=5)})
         self.assertIn("1 channel connected", text(self.page()[0]))
 
+    def test_a_system_that_does_not_say_when_a_process_began(self):
+        """Then Hermes writes null at one place or at both. A channel that is down must not vanish over it."""
+        for ours, its in ((None, STARTED), (STARTED, None), (None, None)):
+            self.state({"telegram": self.channel("fatal", writer_start_time=its)}, start_time=ours)
+            self.assertIn("not connected: Telegram", text(self.page()[0]), (ours, its))
+
     def test_a_gateway_that_is_down_has_no_connected_channels(self):
         """Its file is still fresh for two minutes. That it is down is one line, not two."""
         self.state({"telegram": self.channel()})
@@ -142,8 +176,9 @@ class WhatCannotBeTrusted(ChannelCase):
         self.assertNotIn("gateway_state.json", self.attention(html))
 
     def test_a_hermes_without_the_file_and_a_gateway_without_channels(self):
-        """Neither can ever be checked, and a line that never goes away is no line."""
-        for make in (lambda: None, lambda: self.state({})):
+        """Neither can ever be checked, and a line that never goes away is no line. Nor does the file a profile keeps from the time
+        before another gateway began to serve it."""
+        for make in (lambda: None, lambda: self.state({}), lambda: self.state({"telegram": self.channel()}, ago=9 * DAY, gateway_state="stopped")):
             make()
             tile, html = self.page()
             self.assertNotIn("connected", text(tile))

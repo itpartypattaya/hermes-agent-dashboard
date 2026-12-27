@@ -1912,5 +1912,6 @@
   "connection not confirmed": "Verbindung nicht bestätigt",
   "logs/errors.log of Hermes is missing or cannot be read.": "logs/errors.log von Hermes fehlt oder ist nicht lesbar.",
   "not connected": "nicht verbunden",
-  "{n} channel connected|{n} channels connected": "{n} Kanal verbunden|{n} Kanäle verbunden"
+  "{n} channel connected|{n} channels connected": "{n} Kanal verbunden|{n} Kanäle verbunden",
+  "Part of Hermes": "Teil von Hermes"
 }

@@ -1912,5 +1912,6 @@
   "connection not confirmed": "連線未確認",
   "logs/errors.log of Hermes is missing or cannot be read.": "Hermes 的 logs/errors.log 不存在或無法讀取。",
   "not connected": "未連線",
-  "{n} channel connected|{n} channels connected": "{n} 個頻道已連線"
+  "{n} channel connected|{n} channels connected": "{n} 個頻道已連線",
+  "Part of Hermes": "Hermes 的部分"
 }
