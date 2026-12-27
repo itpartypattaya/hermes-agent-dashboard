@@ -89,7 +89,7 @@ def collect(db, days: int = 30) -> tuple[list[dict], list[dict]]:
 
 def whose(r: dict) -> tuple:
     """One model may be asked through a free key and through a provider nobody has described: both have no owner, and are two rows."""
-    return r["model"], r["owner"] or r["kind"]
+    return r["model"], r["owner"], r["kind"]
 
 
 def model_cell(r: dict) -> str:
@@ -124,12 +124,14 @@ def _card(rows: list[dict], bills: list[dict], days: int, last: dict) -> str:
     if not rows and not bills:
         return head + f'<div class="algo">{esc(_("No model was asked anything in this period."))}</div></div>'
 
+    rows = [{**r, "reason": min(r["reason"], r["out_tok"])} for r in rows]      # a part of the answer, whatever a provider reports
+
     def line(label: str, r: dict, money: str, cls: str = "") -> str:
         # money second: on a phone the last columns are behind the edge
         at = last.get(whose(r)) if "model" in r else None       # a sum has none
         day = datetime.fromtimestamp(at, tz()) if at else None
         used = _("last {d}").format(d=date_fmt(day, "%d.%m" if (today() - day.date()).days < 300 else "%d.%m.%Y")) if day else ""
-        thought = _("reasoning {p}").format(p=percent(min(r["reason"], r["out_tok"]), r["out_tok"])) if r["reason"] and r["out_tok"] else ""
+        thought = _("reasoning {p}").format(p=percent(r["reason"], r["out_tok"])) if r["reason"] and r["out_tok"] else ""
         cached = percent(r["cache"], r["cache"] + r["in_tok"]) if r["cache"] else ""
         return (f'<tr{cls}><td>{label}</td><td>{esc(money)}</td><td>{num(r["calls"])}{small(used)}</td><td>{fmt_tok(r["in_tok"])}</td>'
                 f'<td>{fmt_tok(r["out_tok"])}{small(thought)}</td><td class="muted">{fmt_tok(r["cache"])}{small(cached)}</td></tr>')

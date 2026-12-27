@@ -256,7 +256,7 @@ EOF
 | 日志中的错误 | `logs/errors.log` 及其两个旧文件：只取时间和 Hermes 的哪个部分，从不取文本 |
 | 后台任务的花费 | `state.db` → `session_model_usage.task`，计价规则与各卡片相同；是否为该任务单独设置了模型则取自 `config.yaml` |
 | 失败的和最昂贵的回答 | `state.db` → `state_meta`（`gateway.admission.result.v1.*`）：回答如何结束、token 和金额。同一条记录中的回答文本不会被读取 |
-| 在用的技能和一直没用到的技能 | `skills/.usage.json` 以及 `skills/**/SKILL.md` 的文件头 |
+| 在用的技能和一直没用到的技能 | `skills/.usage.json`、`skills/**/SKILL.md` 的文件头以及 `plugins/` 中插件的名称 |
 | 配额及其预测、余额 | `hermes usage --json`，保存在 `cache/provider-status.json`；以及仪表盘保存配额读数的 CSV |
 | 密钥是否有效、暂停到何时 | `hermes auth list`：只取状态和时间，密钥名称会被丢弃 |
 | 智能体能回忆起的事实 | 记忆地图的导出（标签页开启时） |

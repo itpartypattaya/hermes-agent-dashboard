@@ -616,7 +616,10 @@ class ModelSpendTests(HomeCase):
         self.assertRegex(self.row("thinker"), r"100K 10K reasoning 23% 900K 90%$")
         self.assertRegex(self.row("plain"), r"5K 400 0$")
         self.assertNotIn("%", self.row("odd"), "nothing to take a share of")
-        self.assertRegex(text(gen_models.build()), r"Total .*? 8 105K 10K reasoning 23% 900K 90%")
+        self.call("4", "gemini", "boastful", 1, 0, 100, reasoning_tokens=500_000)
+        self.assertRegex(text(gen_models.build()), r"Total .*? reasoning 23% ", "no more was thought than answered, in the sum either")
+        self.sql("DELETE FROM session_model_usage WHERE model = 'boastful'", "DELETE FROM sessions WHERE model = 'boastful'")
+        self.assertRegex(text(gen_models.build()), r"Total .*? 8 105K 10K reasoning 22% 900K 90%", "2 300 of 10 400")
 
     def test_a_model_used_today_in_an_old_chat_was_used_today(self):
         """The chat of ten days ago is not in the table of the week. The one that is there must not say the model rests since then."""
