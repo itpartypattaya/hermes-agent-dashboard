@@ -20,7 +20,7 @@ from .common import duration, esc, home, kpi, parse_ts, read_text_safe, recall, 
 from .config import DEFAULTS, current
 from .gen_cron import failed_status, job_problems, read_jobs
 from .i18n import _, date_fmt, lang
-from .skill_files import yaml_block, yaml_list
+from .skill_files import config_list
 
 
 # The defaults up to v0.20.0. They stood in dashboard.example.json, and a copy of them is not the owner's own choice.
@@ -40,15 +40,22 @@ def scanner_configured() -> bool:
     words = str(_setting("tirith_regex") or "")
     if words != DEFAULTS["security"]["tirith_regex"]:
         return bool(words)
-    return yaml_get("security.tirith_enabled", "").lower() in ("true", "yes", "on") or recall(("scanner",), _scanner_plugin)
+    return _core_flag("tirith_enabled") in ("true", "yes", "on") or recall(("scanner",), _scanner_plugin)
+
+
+def _core_flag(name: str) -> str:
+    """A setting of the scanner Hermes had inside. The migration of config.yaml to version 50 took it away together with them:
+    in a newer file it is a line somebody has carried over, and nothing reads it."""
+    version = yaml_get("_config_version", "0")
+    return yaml_get(f"security.{name}", "").lower() if version.isdecimal() and int(version) < 50 else ""
 
 
 def _scanner_plugin() -> bool:
     """The two lists are read without a YAML library: a python without one must not take a plugin that is off for one that is on."""
-    lists = yaml_block(read_text_safe(home() / "config.yaml"), "plugins")
-    enabled, disabled = (set(yaml_list(lists, key)) for key in ("enabled", "disabled"))
+    settings = read_text_safe(home() / "config.yaml")
+    enabled, disabled = (set(config_list(settings, "plugins", key)) for key in ("enabled", "disabled"))
     plugins = gen_connectors._installed()
-    return any("tirith" in f'{p["key"]} {p["folder"].name}'.lower() and names & enabled and not names & disabled
+    return any("tirith" in f'{p["key"]} {p["name"]} {p["folder"].name}'.lower() and names & enabled and not names & disabled
                for p, names in zip(plugins, gen_connectors._identities(plugins)))
 
 
@@ -147,15 +154,14 @@ def build() -> str:
 
     cards = ""
     shield = str(cfg.get("security.shield_file", "") or "")
-    en = yaml_get("security.tirith_enabled", "")
-    fo = yaml_get("security.tirith_fail_open", "")
+    en, fo = _core_flag("tirith_enabled"), _core_flag("tirith_fail_open")
     bullets = cfg.list_text(cfg.get("security.shield_bullets", {}), lang())
     if shield or bullets or en:
         lis = "".join(f"<li>{b}</li>" for b in bullets)
         if en:
-            state = {"true": _("on"), "false": _("off")}.get(en, en)
+            state = {"true": _("on"), "yes": _("on"), "on": _("on"), "false": _("off"), "no": _("off"), "off": _("off")}.get(en, en)
             fo_note = (_("fail-open: when Tirith fails, commands are not blocked — that is why a watchdog watches the engine")
-                       if fo == "true" else _("fail-closed: a Tirith failure blocks commands"))
+                       if fo in ("true", "yes", "on") else _("fail-closed: a Tirith failure blocks commands"))
             lis += f"<li>{_('Tirith command scanner')}: <b>{esc(state)}</b> · {esc(fo_note)}</li>"
         pill = (f'<span class="pill p-ok">{_("updated")} {esc(file_git_date(shield))}</span>' if shield else "")
         cards += (f'<div class="card"><div class="uhead"><h3>{_("Shield — rules of the agent")}</h3>{pill}</div>'

@@ -28,10 +28,13 @@ def yaml_list(text: str, key: str) -> list[str]:
     return [v for v in (i.strip().strip("\"'") for i in items) if v not in ("", "null", "~")]
 
 
-def yaml_block(text: str, key: str) -> str:
-    """What stands under `key:` at the top of a config.yaml, "" without it."""
-    m = re.search(rf"^{key}:.*\n((?:(?:[ \t].*|#.*)?(?:\n|\Z))*)", text, re.M)
-    return m[1] if m else ""
+def config_list(text: str, section: str, key: str) -> list[str]:
+    """`section.key` of a config.yaml. A key of the same name deeper in the section belongs to somebody else: under `plugins:`
+    stand the settings of every plugin, and one of them may well have an `enabled` of its own."""
+    block = re.search(rf"^{section}:.*\n((?:(?:[ \t].*|#.*)?(?:\n|\Z))*)", text.lstrip("\ufeff"), re.M)
+    child = re.search(r"^([ \t]+)[^\s#-]", block[1], re.M) if block else None
+    at = re.search(rf"^{child[1]}{key}:", block[1], re.M) if child else None
+    return yaml_list(block[1][at.start():], key) if at else []
 
 
 def about(head: str) -> str:

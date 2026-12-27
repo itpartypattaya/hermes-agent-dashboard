@@ -116,6 +116,29 @@ class WhetherThereIsAScanner(ScannerCase):
             self.use(self.conf)
             self.assertFalse(gen_security.scanner_configured(), "the list of the disabled is stronger")
 
+    def test_the_settings_of_other_plugins_do_not_answer_for_it(self):
+        """Under `plugins:` stand the settings of every plugin, in whatever order the file was written."""
+        self.plugin()
+        entries = "  entries:\n    voice:\n      enabled: true\n      disabled:\n        - our-tirith\n"
+        for lists, on in (("  enabled:\n    - our-tirith\n", True), ("  enabled:\n  - our-tirith\n", True), ("  disabled: [our-tirith]\n  enabled: []\n", False)):
+            for said in (entries + lists, lists + entries):
+                self.yaml("\ufeffplugins:\n" + said + "model:\n  provider: x\n")
+                self.use(self.conf)
+                self.assertEqual(gen_security.scanner_configured(), on, said)
+
+    def test_a_setting_carried_over_from_an_old_hermes_is_no_scanner(self):
+        self.yaml("_config_version: 61\nsecurity:\n  tirith_enabled: true\n")
+        self.log("errors.log", (HOUR, "something else"))
+        self.assertEqual(self.said()[0], "")
+        self.assertNotIn("Tirith", self.page()[1].split('id="security"', 1)[-1][:3000])
+
+    def test_a_plugin_in_a_folder_of_plugins(self):
+        folder = self.home / "plugins" / "security" / "guard"
+        folder.mkdir(parents=True)
+        (folder / "plugin.yaml").write_text("name: tirith-guard\nversion: 1.0.0\ndescription: d\n", encoding="utf-8")
+        self.yaml("plugins:\n  enabled:\n    - security/guard\n")
+        self.assertTrue(gen_security.scanner_configured())
+
     def by_its_folder(self):
         self.plugin("command-scanner")
         (self.home / "plugins" / "command-scanner").rename(self.home / "plugins" / "tirith")

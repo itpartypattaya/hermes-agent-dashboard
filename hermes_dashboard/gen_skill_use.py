@@ -22,7 +22,7 @@ from datetime import datetime
 from . import gen_connectors, gen_cron, skill_files
 from .common import esc, home, jobs_path, num, parse_ts, read_text_safe, tz, yaml_get
 from .i18n import _, date_fmt, pl
-from .skill_files import ESSENTIAL, yaml_block, yaml_list
+from .skill_files import ESSENTIAL, config_list, yaml_list
 
 DAY = 86400
 UNUSED_DAYS = 60
@@ -38,7 +38,7 @@ GATES = ("environments", "requires_apps", "fallback_for_toolsets", "requires_too
 
 def _in_prompt() -> list[dict]:
     """Skills with a line in the system prompt: {"name", "rel", "chars", "born"}."""
-    disabled = set(yaml_list(yaml_block(read_text_safe(home() / "config.yaml"), "skills"), "disabled")) - {ESSENTIAL}
+    disabled = set(config_list(read_text_safe(home() / "config.yaml"), "skills", "disabled")) - {ESSENTIAL}
     limit = yaml_get("skills.index_desc_limit", "")
     limit = max(60, min(int(limit), 1024)) if limit.isdecimal() else 60
     out = {}
