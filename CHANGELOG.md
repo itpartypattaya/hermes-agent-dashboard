@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.21.0 — 2026-12-27
 
 **Is the agent reachable, and what keeps breaking in it.**
 
