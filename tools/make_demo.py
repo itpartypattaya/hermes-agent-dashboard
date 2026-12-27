@@ -265,8 +265,9 @@ plugins:
   disabled: ["line-bridge"]
   hermes-memory-store:
     experience: on
-tirith_enabled: true
-tirith_fail_open: true
+security:
+  tirith_enabled: true
+  tirith_fail_open: true
 """
 
 DASHBOARD_JSON = {
