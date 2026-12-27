@@ -68,12 +68,23 @@ def _needed_by_jobs() -> set[str]:
 
 
 def _usage() -> dict | None:
-    """The records of skills/.usage.json by the name of the skill; None = missing or broken."""
+    """The records of skills/.usage.json by the name of the skill; None = missing or broken.
+    A job that names a skill by its folder ("mail/inbox") is counted under that folder (cron/scheduler_prompt.py)."""
     try:
         usage = json.loads((home() / "skills" / ".usage.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
-    return {name: rec for name, rec in usage.items() if isinstance(rec, dict)} if isinstance(usage, dict) else None
+    if not isinstance(usage, dict):
+        return None
+    usage = {name: rec for name, rec in usage.items() if isinstance(rec, dict)}
+    for skill in skill_files.found():
+        name, other = skill["name"], usage.pop(skill["rel"], None) if skill["rel"] != skill["name"] else None
+        if other:
+            rec = usage.get(name, {})
+            counts = [n for n in (rec.get("use_count"), other.get("use_count")) if type(n) is int]
+            usage[name] = {**other, **rec, "use_count": sum(counts), **{k: max((r.get(k) for r in (rec, other)), key=lambda t: parse_ts(t) or 0)
+                                                                        for k in ("last_used_at", "last_viewed_at")}}
+    return usage
 
 
 def in_use(now: float | None = None) -> list[dict]:
@@ -85,7 +96,7 @@ def in_use(now: float | None = None) -> list[dict]:
     skills.external_dirs is not here, its folder is not read."""
     now, usage = time.time() if now is None else now, _usage() or {}
     here = {skill["name"] for skill in skill_files.found()}
-    plugins = set().union(gen_connectors.BUNDLED, *gen_connectors._identities(gen_connectors._installed()))
+    plugins = set().union(*map(gen_connectors._bundled_names, gen_connectors.BUNDLED), *gen_connectors._identities(gen_connectors._installed()))
     out = [{"name": name, "count": rec.get("use_count"), "last": parse_ts(rec.get("last_used_at"))} for name, rec in usage.items() 
            if name in here or name.partition(":")[0] in plugins and ":" in name]
     return sorted((s for s in out if s["last"] and now - s["last"] < USED_DAYS * DAY and type(s["count"]) is int and s["count"] > 0),

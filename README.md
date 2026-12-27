@@ -285,14 +285,14 @@ the page builds, and stderr says why.
 | errors in the log | `logs/errors.log` and its two older files: the time and the part of Hermes, never the text |
 | what background tasks cost | `state.db` → `session_model_usage.task`, priced like the cards; whether a model is set for the task, from `config.yaml` |
 | failed and most expensive answers | `state.db` → `state_meta` (`gateway.admission.result.v1.*`): how the answer ended, tokens and money. The text of the answer in the same record is not read |
-| skills in use and skills nobody uses | `skills/.usage.json` and the front matter of `skills/**/SKILL.md` |
+| skills in use and skills nobody uses | `skills/.usage.json`, the front matter of `skills/**/SKILL.md` and the names of the plugins in `plugins/` |
 | quota and its forecast, balances | `hermes usage --json`, kept in `cache/provider-status.json`, and a CSV of the quota readings the dashboard keeps |
 | whether a key works, and until when it rests | `hermes auth list`: states and times only, the names of the keys are dropped |
 | facts the agent can recall | the memory map's export (when the tab is on) |
 | cron timeline, job status, watchdogs, no-op economy | `cron/jobs.json` + `crontab -l` |
 | capability map: models, vision/STT/TTS, MCP servers, plugins, channels, web, skills | `config.yaml`, `plugins/`, `skills/`; what was used in the last 30 days: the calls and messages in `state.db` and `skills/.usage.json`. `.env` and `auth.json` are never opened |
-| gateway state, uptime, load, disk, RAM | systemd and `/proc` |
-| channels | `gateway_state.json`, which the gateway stamps every minute: names, states and since when; older than two minutes it is not believed. An alarm is raised when Hermes itself calls an outage long: after `agent.reconnect_attention_after` seconds, two hours unless you change it |
+| gateway state, uptime, load, disk, RAM | systemd and `/proc`; where there is no systemd to ask, the gateway counts as running while it stamps `gateway_state.json` |
+| channels | `gateway_state.json`, which the gateway stamps every minute: names, states and since when; older than two minutes it is not believed. An alarm is raised when a channel has given up or could not start, at once, and when Hermes itself calls an outage long: after `agent.reconnect_attention_after` seconds, two hours unless you change it |
 | last sync and deploy | the autosync log and `git log` |
 | real $ | a billing export CSV or a provider Cost API, cached under `cache/`. The provider gives out thirty days; for all time the dashboard keeps each billed day, and estimates the days without a bill |
 | usage of deleted conversations | `cache/dashboard-usage.db`, which the dashboard fills itself |

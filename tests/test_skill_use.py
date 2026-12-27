@@ -287,10 +287,11 @@ class InUse(SkillCase):
         self.skill(".archive/parked", used=1, use_count=8, state="archived")
         self.record("social:reader", used=1, use_count=7)
         self.record("gone:reader", used=1, use_count=6)
+        self.record("web-brave-free:find", used=1, use_count=5)      # of a plugin that comes with Hermes
         plugin = self.home / "plugins" / "social"
         plugin.mkdir(parents=True)
         (plugin / "plugin.yaml").write_text("name: social\nversion: 1.0.0\ndescription: d\n", encoding="utf-8")
-        self.assertEqual([s["name"] for s in self.used()], ["social:reader"])
+        self.assertEqual([s["name"] for s in self.used()], ["social:reader", "web-brave-free:find"])
 
     def test_a_new_agent_and_a_broken_list_of_jobs_do_not_hide_it(self):
         self.usage = {}
@@ -321,7 +322,18 @@ class InUse(SkillCase):
     def test_names_are_escaped(self):
         self.file("odd", name="<b>x</b>")
         self.record("<b>x</b>", used=1, use_count=2)
-        self.assertNotIn("<b>x</b>", su.card(self.collect(), self.used()))
+        page = su.card(self.collect(), self.used())
+        self.assertNotIn("<b>x</b>", page)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt; ", page)
+
+    def test_a_job_that_names_a_skill_by_its_folder(self):
+        """Hermes counts it under the folder and the agent's own openings under the name: it is one skill."""
+        self.skill("mail/inbox", used=9, use_count=4)
+        self.record("mail/inbox", used=2, use_count=30)
+        self.skill("mail/digest", used=None)
+        self.record("mail/digest", used=1, use_count=5)
+        self.assertEqual([(s["name"], s["count"], round((self.now - s["last"]) / DAY)) for s in self.used()], [("inbox", 34, 2), ("digest", 5, 1)])
+        self.assertEqual(self.names(), [], "nor is it one nobody uses")
 
 
 class Card(SkillCase):
