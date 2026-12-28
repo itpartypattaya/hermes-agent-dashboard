@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.21.1 — 2026-12-28
 
 **The admin key of Anthropic stays where it belongs.** Found by the review of the Hermes plugin catalog and the reviews after it; no leak has been seen.
 
