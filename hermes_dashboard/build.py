@@ -282,7 +282,8 @@ def build_all(cfg: Config, only_lang: str | None = None, out_dir: Path | None = 
 
 
 def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
-    load_budgets_env(cfg)   # HERMES_DASHBOARD_QUOTA_ALERT_PCT etc. reach the collectors without a wrapper
+    if not cfg.data:        # the plugin reads one settings file, and this one may set any variable, a key included
+        load_budgets_env(cfg)   # HERMES_DASHBOARD_QUOTA_ALERT_PCT etc. reach the collectors without a wrapper
     _warn_primary_mismatch(cfg)
     _safe("collectors", lambda: run_collectors(cfg))
     _safe("quota-history", quota_history.record)

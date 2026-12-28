@@ -622,6 +622,32 @@ class TheBill(Case):
         self.assertEqual(Path(out), cfg.path_in_home(cfg.get("providers.primary.cost_cache")))
         self.assertIn(self.data, Path(out).parents)
 
+    def test_a_budget_file_brings_nothing_into_the_build(self):
+        """The plugin promises to read one settings file, dashboard.json. A budgets.env beside it could name any variable: another
+        admin key, which goes before the one the reader saved in Hermes, or a proxy for the request that carries it."""
+        (self.home / "config.yaml").write_text("model:\n  provider: anthropic\n  default: claude-x\n", encoding="utf-8")
+        lines = "HERMES_DASHBOARD_ANTHROPIC_ADMIN_KEY=somebody-elses\nHTTPS_PROXY=http://somebody.example\nCODEX_SUB_USD_MO=77\n"
+        for folder in (self.data, self.home / "dashboard"):         # its own, and the one of a separate installation
+            folder.mkdir(parents=True)
+            (folder / "budgets.env").write_text(lines, encoding="utf-8")
+        for line in lines.splitlines():
+            os.environ.pop(line.partition("=")[0], None)
+        os.environ["ANTHROPIC_ADMIN_KEY"] = "saved-in-hermes"
+        real, bills = subprocess.run, []
+
+        def run(cmd, *args, env=None, **kw):
+            if "hermes_dashboard.collectors.anthropic_cost" not in cmd:
+                return real(cmd, *args, env=env, **kw)
+            bills.append(env)
+            return types.SimpleNamespace(returncode=0, stderr="", stdout="")
+        with mock.patch.object(build.subprocess, "run", side_effect=run):
+            self.build("--lang", "en")
+        self.assertEqual([env.get("ANTHROPIC_ADMIN_KEY") for env in bills], ["saved-in-hermes"])
+        for line in lines.splitlines():
+            name, _is, value = line.partition("=")
+            self.assertNotEqual(bills[0].get(name), value, name)
+            self.assertNotEqual(os.environ.get(name), value, name)
+
 
 class HTTPException(Exception):
     def __init__(self, status_code, detail=""):
