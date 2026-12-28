@@ -150,33 +150,35 @@ JetBrains Mono）。浏览器标签页图标默认使用 `assets/favicon.ico` �
 
 ### 作为 Hermes 插件
 
-需要 Hermes 1.1.0 或更高版本。在智能体所在机器的终端中运行：
+需要 Hermes 1.1.0 或更高版本。该插件已收录在 [Hermes 插件目录](https://hermesagent.com/marketplace/hermes-agent-dashboard)中。
+
+在 Hermes Desktop 中打开 **Hermes Market → Plugins**（经典界面：**Capabilities → Plugins**），找到 `hermes-agent-dashboard`，勾选
+**Agent plugin** 和 **Desktop UI** 两个部分进行安装，然后将其开启。之后从侧边栏打开 **Dashboard**（仪表盘）。首次构建最多需要一分钟。
+
+也可以在智能体所在机器的终端中运行：
 
 ```bash
-repo=https://github.com/itpartypattaya/hermes-agent-dashboard
-hermes plugins install $repo --ref "$(git ls-remote $repo catalog | cut -f1)" --enable
+hermes plugins install hermes-agent-dashboard --enable
 ```
 
-在 PowerShell 中：
+然后重启 Hermes Desktop，或在 **Hermes Market → Plugins** 的菜单中点击 **Rescan**，并在那里开启 **Dashboard**。
 
-```powershell
-$repo = "https://github.com/itpartypattaya/hermes-agent-dashboard"
-hermes plugins install $repo --ref (git ls-remote $repo catalog).Split("`t")[0] --enable
-```
-
-该插件尚未收录在 Hermes 的插件目录中。它位于 `catalog` 分支，而 Hermes 安装的是提交而不是分支：该命令会自动取最新的提交。
-
-然后重启 Hermes Desktop，或在 **Hermes Market → Plugins** 的菜单中点击 **Rescan**（经典界面：**Capabilities → Plugins**），在那里开启 **Dashboard**，
-并从侧边栏打开 **Dashboard**（仪表盘）。首次构建最多需要一分钟。
-
-* **智能体与 Hermes Desktop 不在同一台机器上：** 在两台机器上都运行该命令，更新时也一样。页面由运行 Hermes Desktop 的机器绘制，数字来自智能体。
-* **更新**：加上 `--force` 再运行一次该命令。如果智能体在另一台机器上，请在那里重启应用所连接的服务（`hermes dashboard`）：
-  它会一直使用启动时加载的插件代码。**回退**：用同样的方法安装该分支上较早的提交。
+* **智能体与 Hermes Desktop 不在同一台机器上：** 该命令不会在运行应用的电脑上安装任何内容。请在应用的插件市场中也安装该插件，并同时更新两边。
+  页面由运行 Hermes Desktop 的机器绘制，数字来自智能体。
+* **更新**：`hermes plugins update hermes-agent-dashboard`。Hermes 使用其目录中的版本，因此新版本要在那里通过审核后才会到达。如果智能体在另一台
+  机器上，请在那里重启应用所连接的服务（`hermes dashboard`）：它会一直使用启动时加载的插件代码。
+* **以前是从 GitHub 安装的？** Hermes 会让这样的副本停留在当时的提交上。`hermes plugins install hermes-agent-dashboard --force` 会将其换成目录中的版本；
+  页面和历史记录会保留。
+* **回退**：`hermes plugins install hermes-agent-dashboard --force --ref COMMIT`，其中 COMMIT 是本仓库较早的 `catalog-v…` 标签所指提交的完整哈希。
 * **卸载**：`hermes plugins remove hermes-agent-dashboard`。页面和历史记录位于智能体目录下的 `plugin-data/hermes-agent-dashboard/`：如果也不再需要，
   请一并删除该文件夹。
 
-插件读取、运行和写入什么，以及它的设置，见 [plugin/README.md](plugin/README.md)（英文）。本页其余部分讲的是 Web 服务器上的安装；两种方式的数字
-及其计算规则相同。
+**安装前须知。** 插件会读取 `state.db`（包括工具结果和系统提示词），以及智能体的配置、日志、记忆、技能和 cron 数据；绝不读取 `.env` 或 `auth.json`。
+使用 Holographic 记忆插件时，页面会显示智能体保存的事实，其中可能涉及其他人。每次构建都会运行 `hermes auth list`、`hermes usage`，使用 Holographic 时还会运行
+`hermes holographic map`。如果你保存了 `ANTHROPIC_ADMIN_KEY`，它只会发送到 `api.anthropic.com`。即使聊天已被删除，用量计数和聊天名称仍会保留。
+完整说明和设置见 [plugin/README.md](plugin/README.md)（英文）。
+
+本页其余部分讲的是 Web 服务器上的安装；两种方式的数字及其计算规则相同。
 
 ### 在自己的 Web 服务器上
 
