@@ -33,7 +33,7 @@ def load(folder: Path) -> Config:
     raw["i18n"] = {"default": "en", "languages": available()}      # the plugin asks for one of them, see --lang
     raw["views"].update(web_fonts=False, memory_map=(cfg.given.get("views") or {}).get("memory_map") is not False)   # the build looks whether there is one
     raw["paths"].update(out_dir=str(cfg.data / "pages"), history_csv=str(cfg.cache / "dashboard-history.csv"),
-                        budgets_env=str(cfg.data / "budgets.env"), settings_url="", venv_python="")
+                        settings_url="", venv_python="")
     raw["security"]["shield_file"] = ""                  # its date comes from git: the plugin starts nothing but `hermes`
     raw["providers"]["primary"]["quota_cache"] = ""      # a copy for scripts, somewhere in the home of the agent
     set_current(cfg)
