@@ -39,9 +39,9 @@ hermes plugins install hermes-agent-dashboard
 hermes plugins enable hermes-agent-dashboard
 ```
 
-When Hermes does not know this name, the plugin is not in its catalog yet: the
-[documentation of the dashboard](https://github.com/itpartypattaya/hermes-agent-dashboard#as-a-plugin-of-hermes) has the command that takes
-it from GitHub.
+A copy installed from GitHub before the plugin was in the catalog is held at its commit: the first command with `--force` moves it to
+the version of the catalog. How to update and go back: the
+[documentation of the dashboard](https://github.com/itpartypattaya/hermes-agent-dashboard#as-a-plugin-of-hermes).
 
 Hermes Desktop shows the page only after its own part is there and on:
 

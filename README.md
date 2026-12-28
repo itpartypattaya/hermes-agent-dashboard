@@ -172,35 +172,39 @@ These are the opinions of this dashboard — they are what its numbers mean.
 
 ### As a plugin of Hermes
 
-Needs Hermes 1.1.0 or newer. In a terminal, on the machine of the agent:
+Needs Hermes 1.1.0 or newer. The plugin is in the [plugin catalog of Hermes](https://hermesagent.com/marketplace/hermes-agent-dashboard).
+
+In Hermes Desktop open **Hermes Market → Plugins** (classic interface: **Capabilities → Plugins**), find `hermes-agent-dashboard`, install it
+with both parts ticked, **Agent plugin** and **Desktop UI**, and turn it on. Then open **Dashboard** in the sidebar. The first build takes up
+to a minute.
+
+Or in a terminal, on the machine of the agent:
 
 ```bash
-repo=https://github.com/itpartypattaya/hermes-agent-dashboard
-hermes plugins install $repo --ref "$(git ls-remote $repo catalog | cut -f1)" --enable
+hermes plugins install hermes-agent-dashboard --enable
 ```
 
-In PowerShell:
+Then restart Hermes Desktop, or press **Rescan** in the menu of **Hermes Market → Plugins**, and turn **Dashboard** on there.
 
-```powershell
-$repo = "https://github.com/itpartypattaya/hermes-agent-dashboard"
-hermes plugins install $repo --ref (git ls-remote $repo catalog).Split("`t")[0] --enable
-```
-
-The plugin is not in the plugin catalog of Hermes yet. It is on the branch `catalog`, and Hermes installs a commit, not a branch: the
-command asks for the newest one.
-
-Then restart Hermes Desktop, or press **Rescan** in the menu of **Hermes Market → Plugins** (classic interface: **Capabilities →
-Plugins**), turn **Dashboard** on there and open it in the sidebar. The first build takes up to a minute.
-
-* **The agent runs on another machine than Hermes Desktop:** run the command on both, also when you update. The computer with Hermes
-  Desktop draws the page, the numbers come from the agent.
-* **To update**, run the command again with `--force`. Where the app talks to an agent on another machine, restart the service it talks to
-  (`hermes dashboard`): it keeps the code of the plugin it was started with. **To go back**, do the same with an earlier commit of that branch.
+* **The agent runs on another machine than Hermes Desktop:** the command puts nothing on the computer with the app. Install the plugin from
+  the market of the app as well, and update both together. The computer with Hermes Desktop draws the page, the numbers come from the agent.
+* **To update**: `hermes plugins update hermes-agent-dashboard`. Hermes takes the version that is in its catalog, so a new release arrives
+  after its review there. Where the app talks to an agent on another machine, restart the service it talks to (`hermes dashboard`): it keeps
+  the code of the plugin it was started with.
+* **Installed from GitHub earlier?** Hermes holds such a copy at its commit. `hermes plugins install hermes-agent-dashboard --force` moves it
+  to the version of the catalog; the pages and the history stay.
+* **To go back**: `hermes plugins install hermes-agent-dashboard --force --ref COMMIT`, with the full commit of an earlier tag `catalog-v…`
+  of this repository.
 * **To remove it**: `hermes plugins remove hermes-agent-dashboard`. The pages and the history are in
   `plugin-data/hermes-agent-dashboard/` in the home of the agent: delete that folder too if they should go.
 
-What the plugin reads, runs and writes, and its settings: [plugin/README.md](plugin/README.md). The rest of this page is about an
-installation on a web server; the numbers and their rules are the same in both.
+**Before you install it.** The plugin reads `state.db`, including the results of tools and the system prompt, and the config, logs, memory,
+skills and cron data of the agent; never `.env` or `auth.json`. With the Holographic memory plugin the page shows the facts the agent keeps,
+which can be about other people. Every build runs `hermes auth list`, `hermes usage` and, with Holographic, `hermes holographic map`. An
+`ANTHROPIC_ADMIN_KEY`, if you save one, is sent only to `api.anthropic.com`. Counters of usage and the names of chats are kept even after a
+chat is deleted. All of it in full, and the settings: [plugin/README.md](plugin/README.md).
+
+The rest of this page is about an installation on a web server; the numbers and their rules are the same in both.
 
 ### On your own web server
 
