@@ -88,22 +88,28 @@ def _error_message(e) -> str:
     than the maximum of 31" is the difference between a fixed bug and a silent
     one), but a raw body is an unbounded string from the network that ends up
     in a log someone may paste. So: parse the documented error envelope and
-    print only its message, truncated; anything else becomes a shrug.
+    print only its message, without the key and truncated; anything else
+    becomes a shrug.
     """
     try:
         payload = json.loads(e.read().decode("utf-8", "replace"))
         msg = (payload.get("error") or {}).get("message")
-        return str(msg)[:200] if msg else "(no message in the error body)"
+        if not msg:
+            return "(no message in the error body)"
+        key = _admin_key()
+        return (str(msg).replace(key, "(the key)") if key else str(msg))[:200]
     except Exception:
         return "(unparseable error body)"
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """The key is for ENDPOINT alone. Python's opener repeats it, with the other headers, at whatever address a redirect names;
-    refused, the redirect is an HTTP error like any other."""
+    """The key is for ENDPOINT alone. Python's opener repeats it, with the other headers, at whatever address a redirect names.
+    Here that address is not even read: a redirect is an HTTP error like any other."""
 
-    def redirect_request(self, *args, **kwargs):
+    def http_error_302(self, *args):
         return None
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 def _fetch_api(key: str) -> list[dict] | None:
@@ -132,11 +138,15 @@ def _fetch_api(key: str) -> list[dict] | None:
             with opener.open(req, timeout=20) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            print("[anthropic_cost] cost_report HTTP %s: %s" % (e.code, _error_message(e)),
-                  file=sys.stderr)
+            with e:         # it holds the connection
+                why = "a redirect, not followed" if 300 <= e.code < 400 else _error_message(e)
+            print("[anthropic_cost] cost_report HTTP %s: %s" % (e.code, why), file=sys.stderr)
             return None
-        except (urllib.error.URLError, ValueError, OSError) as e:
+        except OSError as e:
             print("[anthropic_cost] cost_report unreachable: %s" % (e,), file=sys.stderr)
+            return None
+        except ValueError as e:     # no JSON, or a key no header can carry: Python quotes that one in its words
+            print("[anthropic_cost] cost_report: %s" % type(e).__name__, file=sys.stderr)
             return None
         out.extend(payload.get("data") or [])
         if not payload.get("has_more"):
@@ -276,6 +286,15 @@ def _summarize(per_day: dict[str, float], *, source: str,
     return out
 
 
+def _known_until() -> str:
+    """The last day of the bill Anthropic itself gave earlier; "" if the cache holds no such bill."""
+    try:
+        bill = json.loads(CACHE.read_text(encoding="utf-8"))
+        return bill["data_through"] or "" if bill["source"] == "admin_api" else ""
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+
+
 def main() -> int:
     out: dict | None = None
     key = _admin_key()
@@ -285,6 +304,9 @@ def main() -> int:
         csv_path = _csv_source()
         if csv_path is not None:
             out = _from_csv(csv_path)
+        known = _known_until() if key and out else ""
+        if known and (out["data_through"] or "") <= known:
+            return 0  # no answer this time: an export that reaches no further does not replace the last bill
     if out is None:
         return 0  # no source — the dashboard stays on the token-based estimate
 

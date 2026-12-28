@@ -2,10 +2,13 @@
 
 ## Unreleased
 
-**The admin key of Anthropic stays where it belongs.** Both found by the review of the Hermes plugin catalog; neither has been seen to happen.
+**The admin key of Anthropic stays where it belongs.** Found by the review of the Hermes plugin catalog and the reviews after it; no leak has been seen.
 
 - The request for the real bill no longer follows a redirect. Python would have repeated the key at the address the redirect names. A redirect is now an error
-  in the log, and the last known bill stays on the page.
+  in the log, which says that it was one.
+- The log of the build never holds the key: not when the provider repeats it in its own error, nor when it was pasted with a line break in it.
+- When the request fails, the last bill from Anthropic stays on the page. A cost export (CSV) in `cache/` used to replace it, however old; now only one that
+  reaches a later day does.
 - Inside Hermes the build no longer loads a `budgets.env`. It could set any variable, among them another admin key, which went before the one saved in the
   settings of the plugin. A separate installation loads its file as before.
 
