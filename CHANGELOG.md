@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**The admin key of Anthropic stays where it belongs.** Both found by the review of the Hermes plugin catalog; neither has been seen to happen.
+
+- The request for the real bill no longer follows a redirect. Python would have repeated the key at the address the redirect names. A redirect is now an error
+  in the log, and the last known bill stays on the page.
+- Inside Hermes the build no longer loads a `budgets.env`. It could set any variable, among them another admin key, which went before the one saved in the
+  settings of the plugin. A separate installation loads its file as before.
+
 ## v0.21.0 — 2026-12-27
 
 **Is the agent reachable, and what keeps breaking in it.**

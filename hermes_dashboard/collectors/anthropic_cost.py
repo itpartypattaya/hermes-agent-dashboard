@@ -98,6 +98,14 @@ def _error_message(e) -> str:
         return "(unparseable error body)"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The key is for ENDPOINT alone. Python's opener repeats it, with the other headers, at whatever address a redirect names;
+    refused, the redirect is an HTTP error like any other."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 def _fetch_api(key: str) -> list[dict] | None:
     """All daily cost buckets of the last 30 days, or None (fail-open).
 
@@ -109,6 +117,7 @@ def _fetch_api(key: str) -> list[dict] | None:
         hour=0, minute=0, second=0, microsecond=0)
     base = (ENDPOINT + "?starting_at=" + start.strftime("%Y-%m-%dT%H:%M:%SZ")
             + "&bucket_width=1d&limit=" + str(MAX_DAILY_BUCKETS))
+    opener = urllib.request.build_opener(_NoRedirect)
     out: list[dict] = []
     page = None
     for _hop in range(12):          # bounded: 30 days / 31 per page is one hop
@@ -120,7 +129,7 @@ def _fetch_api(key: str) -> list[dict] | None:
             "user-agent": "hermes-agent-dashboard/1.0 (+https://github.com/itpartypattaya/hermes-agent-dashboard)",
         })
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            with opener.open(req, timeout=20) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             print("[anthropic_cost] cost_report HTTP %s: %s" % (e.code, _error_message(e)),
