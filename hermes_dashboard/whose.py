@@ -63,11 +63,8 @@ def _anothers(path, me: int, on_the_way: bool = False) -> bool:
     return False
 
 
-def changeable(path) -> Path | None:
-    """The first thing on the way to this file that another user can change: the file, a folder above it, a link."""
-    me = _me()
-    if me is None:
-        return None
+def _way(path):
+    """(everything on the way to this file, is it a folder above): the file, the folders, and the same for every link on the way."""
     seen, todo = set(), [os.path.abspath(path), os.path.realpath(path)]
     while todo:
         whole = Path(todo.pop())
@@ -75,11 +72,15 @@ def changeable(path) -> Path | None:
             if part in seen:
                 continue
             seen.add(part)
-            if _anothers(part, me, on_the_way=part != whole):
-                return part
+            yield part, part != whole
             if part.is_symlink():
                 todo.append(os.path.normpath(os.path.join(os.path.realpath(part.parent), os.readlink(part))))
-    return None
+
+
+def changeable(path) -> Path | None:
+    """The first thing on the way to this file that another user can change: the file, a folder above it, a link."""
+    me = _me()
+    return None if me is None else next((part for part, above in _way(path) if _anothers(part, me, on_the_way=above)), None)
 
 
 def other_agent(cfg: Config) -> Path | None:
@@ -116,6 +117,11 @@ class Agent(NamedTuple):
     home: str           # of the user, not of Hermes
     name: str
 
+    @property
+    def groups(self) -> list[int]:
+        """All of that user, as in a login of his; never the group of root. A user of a container has the one."""
+        return sorted({self.gid, *os.getgrouplist(self.name, self.gid)} - {0})
+
 
 def agent_of(cfg: Config) -> Agent | None:
     """Whose rights a build by root has to take, see unroot.py. None = nobody builds as root, the agent is root's own, or
@@ -142,16 +148,15 @@ def agent_of(cfg: Config) -> Agent | None:
 
 def can_change(path, agent: Agent) -> bool:
     """Can the agent change this path or anything on the way to it?"""
-    groups = {agent.gid, *os.getgrouplist(agent.name, agent.gid)}
-    for start in {os.path.abspath(path), os.path.realpath(path)}:
-        for part in (Path(start), *Path(start).parents):
-            try:
-                st = os.lstat(part)
-            except OSError:
-                continue
-            open_to_all = st.st_mode & stat.S_IWOTH and not (st.st_mode & stat.S_ISVTX and part != Path(start))
-            if st.st_uid == agent.uid or not stat.S_ISLNK(st.st_mode) and (open_to_all or st.st_mode & stat.S_IWGRP and st.st_gid in groups):
-                return True
+    groups = agent.groups
+    for part, above in _way(path):
+        try:
+            st = os.lstat(part)
+        except OSError:
+            continue
+        open_to_all = st.st_mode & stat.S_IWOTH and not (st.st_mode & stat.S_ISVTX and above)
+        if st.st_uid == agent.uid or not stat.S_ISLNK(st.st_mode) and (open_to_all or st.st_mode & stat.S_IWGRP and st.st_gid in groups):
+            return True
     return False
 
 

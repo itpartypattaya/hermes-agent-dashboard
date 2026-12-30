@@ -70,6 +70,11 @@ class RootCase(AnotherUserCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         return "".join(p.read_text(encoding="utf-8") for p in sorted((self.outside / "pages").glob("*.html"))), done.stderr
 
+    def split(self, make, **cfg) -> list:
+        """The two parts, with something else in the place of making the pages."""
+        with contextlib.redirect_stderr(io.StringIO()), mock.patch.object(unroot, "ENGINE", self.engine):
+            return unroot.build(config.Config({**self.settings, **cfg}), None, self.outside / "pages", whose.agent_of(self.cfg), make)
+
     def under(self, folder: Path) -> list:
         return sorted(p.name for p in folder.iterdir())
 
@@ -109,11 +114,6 @@ class WhatTheAgentPutsInTheWay(RootCase):
         self.assertEqual(looked.read_text().split(), ["refused"] * 2)
         page, log = self.pages()
         self.assertNotIn(SECRET, page + log)
-
-    def split(self, make, **cfg) -> list:
-        """The two parts, with something else in the place of making the pages."""
-        with contextlib.redirect_stderr(io.StringIO()):
-            return unroot.build(config.Config({**self.settings, **cfg}), None, self.outside / "pages", whose.agent_of(self.cfg), make)
 
     def test_it_cannot_have_the_rights_of_a_third_user(self):
         """A home of root the agent may write into: whose agent it is, tells who put the file there, not what it leads to."""
@@ -276,6 +276,33 @@ class WhereItCannotBeDone(RootCase):
                 self.assertEqual((self.under(out), self.under(of_root), self.started()), ([], [], set()))
             out.unlink() if out.is_symlink() else out.rmdir()
 
+    def test_a_link_of_the_agent_in_the_middle_of_the_way_is_seen(self):
+        """A link of root leads to one of the agent, and that one to a folder of root: both ends look safe, and the agent turns the middle."""
+        of_root, middle, pages = self.outside / "of-root", self.home / "middle", self.outside / "pages"
+        of_root.mkdir()
+        middle.symlink_to(of_root)
+        if pages.exists():
+            pages.rmdir()
+        pages.symlink_to(middle)
+        self.built_by_another()
+        os.chown(middle, AGENT, AGENT, follow_symlinks=False)
+        self.assertNotEqual(self.command().returncode, 0)
+        self.assertEqual(self.under(of_root), [])
+
+    def test_the_agent_writes_with_the_groups_it_has(self):
+        pages = self.outside / "pages"
+        pages.mkdir(exist_ok=True)
+        os.chown(pages, 0, 4242)
+        pages.chmod(0o775)
+        self.built_by_another()
+
+        def make(_cfg, _lang, out):
+            (out / "index.html").write_text(" ".join(map(str, sorted(os.getgroups()))), encoding="utf-8")
+            return [out / "index.html"]
+        with mock.patch("os.getgrouplist", return_value=[AGENT, 4242, 0]):
+            self.assertEqual(self.split(make), [pages / "index.html"])
+        self.assertEqual((pages / "index.html").read_text(encoding="utf-8"), f"4242 {AGENT}")
+
     def test_a_folder_a_group_of_the_agent_may_write_into_is_the_agents(self):
         pages = self.outside / "pages"
         pages.mkdir(exist_ok=True)
@@ -380,7 +407,7 @@ class WhatTheChildMayAskFor(unittest.TestCase):
                     line.say(head, body)
                 if last:
                     line.say({"what": last})
-            theirs.shutdown(socket.SHUT_WR)
+                theirs.shutdown(socket.SHUT_WR)
         speaker = threading.Thread(target=child, daemon=True)
         speaker.start()
         self.addCleanup(theirs.close)
