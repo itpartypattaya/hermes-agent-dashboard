@@ -56,6 +56,10 @@ xdg-open /tmp/demo/index.ru.html         # или: open /tmp/demo/index.ru.html
 | **Автоматика: сутки всех задач cron** | **Карта возможностей: что умеет агент** |
 | [![Вкладка «Автоматика»](docs/screenshots/automation.ru.webp)](docs/screenshots/automation.ru.webp) | [![Карта возможностей, тёмная тема](docs/screenshots/capability-map.ru.webp)](docs/screenshots/capability-map.ru.webp) |
 
+**Ключи и остатки: сколько потрачено у каждого провайдера, что осталось, если он это сообщает, и когда он последний раз отказал**
+
+[![Карточка «Ключи и остатки»](docs/screenshots/keys-and-balances.ru.webp)](docs/screenshots/keys-and-balances.ru.webp)
+
 **Те же страницы внутри Hermes**, в его оформлении (интерфейс на картинках английский):
 
 | Обзор | Расход |

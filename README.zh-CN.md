@@ -53,6 +53,10 @@ xdg-open /tmp/demo/index.zh.html         # 或者：open /tmp/demo/index.zh.html
 | **Automation（自动化）：所有 cron 任务的一天** | **Capability map（能力地图）：智能体会做什么** |
 | [![Automation 视图](docs/screenshots/automation.zh.webp)](docs/screenshots/automation.zh.webp) | [![能力地图，深色主题](docs/screenshots/capability-map.zh.webp)](docs/screenshots/capability-map.zh.webp) |
 
+**Keys and balances（密钥与余额）：每个服务商花了多少、还剩多少（若服务商提供）、最近一次拒绝是什么时候**
+
+[![“密钥与余额”卡片](docs/screenshots/keys-and-balances.zh.webp)](docs/screenshots/keys-and-balances.zh.webp)
+
 **同样的页面在 Hermes 内**，沿用 Hermes 的外观（图中为英文界面）：
 
 | Overview（总览） | Cost（成本） |
