@@ -59,6 +59,14 @@ class TheBuildInTheFilesOfTheSystem(CrontabCase):
             build.build_all(self.cfg, out_dir=self.home / "out")
         self.assertIn("every = 10,", (self.home / "out" / "index.html").read_text(encoding="utf-8"))
 
+    def test_a_build_that_rests_does_not_take_the_rhythm_of_another_job(self):
+        self.use({"i18n": {"languages": ["en"]}, "views": {"connectors": False, "config_map": False}})
+        for when in ("*/30 * * * 1-5", "*/30 8-20 * * *"):
+            self.own = f"0 * * * * cd /srv/hermes-agent-dashboard && git pull -q\n{when} {BUILD}\n*/5 * * * * savelog /var/log/hermes-dashboard.log\n"
+            with contextlib.redirect_stderr(io.StringIO()):
+                build.build_all(self.cfg, out_dir=self.home / "out")
+            self.assertIn("every = 0,", (self.home / "out" / "index.html").read_text(encoding="utf-8"), when)
+
     def test_the_crontab_of_the_system(self):
         self.system("crontab", f"17 *\t* * *\troot\tcd / && run-parts --report /etc/cron.hourly\n*/15 * * * * hermes {BUILD}\n")
         self.assertEqual(self.every(), 15)
@@ -95,7 +103,7 @@ class HowOften(CrontabCase):
 
     def test_a_job_that_rests_has_no_such_rhythm(self):
         """The page of a build for working days must not call itself out of date every Saturday."""
-        for when in ("*/30 * * * 1-5", "*/30 8-20 * * *", "*/30 * 1 * *", "0 3 * * *", "@daily", "@reboot", "*/0 * * * *", "a/5 * * * *", "5/15 * * * *", "0-90/10 * * * *"):
+        for when in ("*/30 * * * 1-5", "*/30 8-20 * * *", "*/30 * 1 * *", "0 3 * * *", "@daily", "@reboot", "*/0 * * * *", "a/5 * * * *", "5/15 * * * *", "0-90/10 * * * *", "0,70-59 * * * *", "0,50-10 * * * *"):
             self.own = f"{when} {BUILD}\n"
             self.assertIsNone(self.every(), when)
 

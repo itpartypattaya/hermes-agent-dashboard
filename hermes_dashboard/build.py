@@ -316,7 +316,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
     gwcls, gwdot = sysinfo.gateway_look(gw)
     if gwcls != "ok":
         channels = ()           # killed a moment ago, it still calls them connected; and that it is down is said already
-    every = _safe("cron-freq", lambda: next(filter(None, map(sysinfo.cron_every_minutes, BUILD_JOBS)), 0), 0)
+    every = _safe("cron-freq", lambda: sysinfo.cron_every_minutes(*BUILD_JOBS) or 0, 0)
     skills = _safe("skills", gen_connectors.own_skills, [])
     # The memory map asks for its snapshot once per build (it is the same in
     # every language) and only when it is on: off, nothing is spawned.

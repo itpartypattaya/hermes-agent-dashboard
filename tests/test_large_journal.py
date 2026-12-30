@@ -34,7 +34,7 @@ class JournalCase(HomeCase):
         self.session("old", ago=90 * DAY)
         self.session("new", ago=DAY)
         self.message("old", 90, "tool", "terminal", FAT)
-        self.message("old", 89, "assistant", finish_reason="stop")
+        self.message("old", 89, "assistant", content=FAT, finish_reason="stop")
         self.message("new", 1, "user", content="hello")
         self.message("new", 1, "tool", "memory", '{"ok": true}')
         self.message("new", 1, "assistant", finish_reason="stop")
@@ -74,6 +74,9 @@ class AnAgentAtWork(JournalCase):
                 mock.patch.object(gen_connectors, "_used", lambda: asked.append(1) or real()), contextlib.redirect_stderr(io.StringIO()):
             build.build_all(self.cfg, out_dir=self.home / "out")
         self.assertEqual(len(asked), 1)
+        for name in ("connectors.html", "connectors.ru.html", "connectors.zh.html"):
+            page = (self.home / "out" / name).read_text(encoding="utf-8")
+            self.assertRegex(page, r'data-count="ok">[1-9]', name)
 
     def test_and_the_next_build_asks_anew(self):
         self.use({**self.conf, "i18n": {"languages": ["en"]}, "views": {"connectors": False, "config_map": False}})
@@ -99,16 +102,19 @@ class OldTextIsReadOnce(JournalCase):
         path = self.home / "state.db"
         raw = bytearray(path.read_bytes())
         size = int.from_bytes(raw[16:18], "big")
-        at = next(p for p in range(size, len(raw), size) if FAT.encode()[:24] in raw[p + 4:p + 60])
-        raw[at:at + 4] = b"\x7f\xff\xff\xff"
+        pages = [p for p in range(size, len(raw), size) if raw[p + 4:p + 200].count(b"lorem ipsum") > 10]
+        self.assertGreater(len(pages), 2 * len(FAT) // size - 4, "the texts of both old messages")
+        for at in pages:
+            raw[at:at + 4] = b"\x7f\xff\xff\xff"
         path.write_bytes(raw)
 
     def test_the_second_build_does_not_touch_it(self):
         self.record()
         before = self.numbers()
         self.spoil()
-        with contextlib.closing(sqlite3.connect(self.home / "state.db")) as db, self.assertRaises(sqlite3.DatabaseError):
-            db.execute("SELECT sum(timestamp) FROM messages NOT INDEXED").fetchone()
+        for n in (1, 2):
+            with contextlib.closing(sqlite3.connect(self.home / "state.db")) as db, self.assertRaises(sqlite3.DatabaseError):
+                db.execute("SELECT timestamp FROM messages WHERE id = ?", (n,)).fetchone()
         self.assertEqual(self.record(), "")
         self.assertEqual(self.numbers(), before)
 
@@ -157,6 +163,37 @@ class TheNumbersAreThoseOfTheJournal(JournalCase):
             self.message("new", 0, "tool", "memory")
             self.record()
         self.assertEqual(self.numbers()["tools"][7]["memory"], 2)
+
+    def copied(self) -> int:
+        with contextlib.closing(sqlite3.connect(self.cfg.cache / usage_history.FILE)) as db:
+            return db.execute("SELECT count(*) FROM kept_lines").fetchone()[0]
+
+    def test_a_copy_that_fails_half_way_is_left_as_it_was(self):
+        self.record()
+        before = self.copied()
+        self.sql("DELETE FROM messages WHERE session_id = 'old'")
+        with mock.patch.object(usage_history, "_answer", return_value="no_such_column"):        # after the rows of the deleted ones have gone
+            self.assertIn("without the shortcut", self.record())
+        self.assertEqual(self.copied(), before)
+        self.assertFalse(self.cfg.lines)
+
+    def test_a_history_that_could_not_be_written(self):
+        """The copy was made and then given up with everything else: nobody may be sent to it."""
+        right = self.slow()
+        with mock.patch.object(usage_history, "_copy", side_effect=sqlite3.OperationalError("disk full")), self.assertRaises(sqlite3.OperationalError):
+            self.record()
+        self.assertFalse(self.cfg.lines)
+        self.assertEqual(self.numbers(), right)
+
+    def test_a_history_that_is_gone_or_damaged_after_it_was_written(self):
+        right = self.same("before")
+        for spoil in (Path.unlink, lambda p: p.write_bytes(b"no database" * 500)):
+            self.record()
+            self.assertTrue(self.cfg.lines)
+            spoil(self.cfg.cache / usage_history.FILE)
+            common.connect_ro().close()
+            self.assertFalse(self.cfg.lines)
+            self.assertEqual(self.numbers(), right)
 
     def test_a_journal_of_an_old_hermes(self):
         self.sql("ALTER TABLE messages RENAME TO m", "CREATE TABLE messages(session_id TEXT, tool_name TEXT, timestamp REAL)",

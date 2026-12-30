@@ -36,18 +36,17 @@ def gateway_state() -> str:
         return os.environ.get("HERMES_DASHBOARD_GATEWAY") or "unknown"      # inside Hermes: who asked for the build knows
     unit = str(current().get("paths.gateway_unit") or "hermes-gateway")
     out = _run(["systemctl", "is-active", "--", unit]).strip()
-    if out == "inactive" and _seconds_down(unit) < JUST_STOPPED_S:
-        return "deactivating"
     return out or "unknown"
 
 
 JUST_STOPPED_S = 180            # a little over gen_channels.STALE_S: by then the file of a gateway that was stopped has grown old
 
 
-def _seconds_down(unit: str) -> float:
-    """Since when a unit is stopped; infinite for one that never ran here or that systemd does not know."""
+def gateway_just_stopped() -> bool:
+    """False for a unit that never ran here or that systemd does not know."""
+    unit = str(current().get("paths.gateway_unit") or "hermes-gateway")
     at = _run(["systemctl", "show", "--property=InactiveEnterTimestampMonotonic", "--", unit]).strip().rpartition("=")[2]
-    return time.monotonic() - int(at) / 1e6 if at.isdecimal() and int(at) else float("inf")
+    return at.isdecimal() and int(at) > 0 and time.monotonic() - int(at) / 1e6 < JUST_STOPPED_S
 
 
 def gateway_look(state: str) -> tuple[str, str]:
@@ -170,12 +169,13 @@ def cron_hhmm(substr: str) -> str:
     return "—"
 
 
-def cron_every_minutes(substr: str) -> int | None:
+def cron_every_minutes(*names: str) -> int | None:
     """Minutes between two runs of a job that works round the clock, the longest where they differ. None: no such job, or it rests at night
-    or on some days, and then "every N minutes" is not true."""
-    for line in crontab_lines():
-        parts = line.split(None, 5)
-        if len(parts) < 6 or substr not in parts[5] or parts[1:5] != ["*"] * 4:
+    or on some days, and then "every N minutes" is not true. The job is known by the first of the names any command has: when that one
+    rests, another job with a later name does not speak for it."""
+    jobs = [line.split(None, 5) for line in crontab_lines()]
+    for parts in next(filter(None, ([j for j in jobs if len(j) == 6 and name in j[5]] for name in names)), []):
+        if parts[1:5] != ["*"] * 4:
             continue
         minutes = set()
         for part in parts[0].split(","):
@@ -183,7 +183,7 @@ def cron_every_minutes(substr: str) -> int | None:
             if not m or m[4] and not int(m[4]):
                 break
             first, last = (int(m[1]), int(m[1])) if m[1] else (int(m[2] or 0), int(m[3] or 59))
-            if last > 59:
+            if not first <= last <= 59:
                 break
             minutes.update(range(first, last + 1, int(m[4] or 1)))
         else:

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import time
 
+from . import sysinfo
 from .common import home, parse_ts
 from .gen_connectors import channel_name
 from .i18n import _, pl
@@ -50,10 +51,11 @@ def collect(now: float | None = None):
 
 def gateway(said: str, channels) -> str:
     """The state of the gateway: `said` by systemd, `channels` from collect(). To systemd a unit it has never heard of is as "inactive" as one
-    that was stopped, and a gateway in Docker, under a user manager or in a terminal has none here. Its own fresh file knows better. The
-    other words of systemd stand: a gateway that was killed or stopped by a signal leaves a file that looks alive for two minutes, see
-    sysinfo.gateway_state()."""
-    return "active" if said in ("", "unknown", "inactive") and isinstance(channels, list) else said
+    that was stopped, and a gateway in Docker, under a user manager or in a terminal has none here. Its own fresh file knows better,
+    but not that of a unit stopped a moment ago: Hermes ended by a signal leaves "running" in it (gateway/run_shutdown.py), and it looks alive
+    for two minutes. For the same reason the other words of systemd stand."""
+    alive = said in ("", "unknown", "inactive") and isinstance(channels, list)
+    return "active" if alive and not (said == "inactive" and sysinfo.gateway_just_stopped()) else said
 
 
 def _of_another_run(channel: dict, doc: dict) -> bool:
