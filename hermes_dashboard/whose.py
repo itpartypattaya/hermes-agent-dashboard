@@ -13,6 +13,7 @@ import os
 import stat
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 from .config import Config
 from .i18n import _
@@ -109,6 +110,57 @@ def other_agent(cfg: Config) -> Path | None:
     return None
 
 
+class Agent(NamedTuple):
+    uid: int
+    gid: int
+    home: str           # of the user, not of Hermes
+    name: str
+
+
+def agent_of(cfg: Config) -> Agent | None:
+    """Whose rights a build by root has to take, see unroot.py. None = nobody builds as root, the agent is root's own, or
+    the files do not tell whose it is: a folder of root that a group may write into."""
+    if _me() != 0 or not other_agent(cfg):
+        return None
+    for path in (cfg.home, *(cfg.home / name for name in OF_THE_AGENT)):
+        try:
+            st = os.lstat(path)         # who put a link there, not whose file it leads to
+        except OSError:
+            continue
+        if st.st_uid:
+            break
+    else:
+        return None
+    import pwd
+    try:
+        user = pwd.getpwuid(st.st_uid)
+        gid, home, name = user.pw_gid, user.pw_dir, user.pw_name
+    except KeyError:                    # a user of a container
+        gid, home, name = st.st_gid, str(cfg.home), f"uid {st.st_uid}"
+    return Agent(st.st_uid, gid or 65534, home, name)       # never the group of root
+
+
+def can_change(path, agent: Agent) -> bool:
+    """Can the agent change this path or anything on the way to it?"""
+    groups = {agent.gid, *os.getgrouplist(agent.name, agent.gid)}
+    for start in {os.path.abspath(path), os.path.realpath(path)}:
+        for part in (Path(start), *Path(start).parents):
+            try:
+                st = os.lstat(part)
+            except OSError:
+                continue
+            open_to_all = st.st_mode & stat.S_IWOTH and not (st.st_mode & stat.S_ISVTX and part != Path(start))
+            if st.st_uid == agent.uid or not stat.S_ISLNK(st.st_mode) and (open_to_all or st.st_mode & stat.S_IWGRP and st.st_gid in groups):
+                return True
+    return False
+
+
+def is_own_file(fd: int) -> bool:
+    """An open file that is the builder's alone: no link to it under another name."""
+    st = os.fstat(fd)
+    return stat.S_ISREG(st.st_mode) and st.st_uid == _me() and st.st_nlink == 1
+
+
 def refused(cfg: Config, program) -> bool:
     """A program from anywhere else: root, and whoever builds the pages of another user's agent, starts none another user can change."""
     return bool((_me() == 0 or other_agent(cfg)) and not cfg.data and changeable(program))
@@ -127,6 +179,12 @@ def warnings(cfg: Config) -> list[str]:
         return []
     said = [f"{found} can be changed by another user than the one who builds (uid {_me()}). Nothing of the agent is started: "
             "no config map, no memory map, no git, and `hermes` only if paths.hermes_cli or HERMES_DASHBOARD_HERMES_CLI names one. Build the pages as the user of Hermes, see \"Which user builds the pages\" in the README"]
+    return said + exposed(cfg)
+
+
+def exposed(cfg: Config) -> list[str]:
+    """What no care of the build can make good: another user can change the build itself."""
+    said = []
     for what, path in (("the dashboard itself", Path(__file__)), ("its settings file", cfg.path)):
         if path and (at := changeable(path)):
             said.append(f"{what} can be changed by that user too ({at}): this build cannot be made safe from the inside")

@@ -146,8 +146,11 @@ def crontab_lines() -> list[str]:
         files = [SYSTEM_CRONTAB] + sorted(p for p in CRON_D.iterdir() if re.fullmatch(r"[\w-]+", p.name, re.ASCII))
     except OSError:
         files = [SYSTEM_CRONTAB]
+    own = current().crontab
+    if own is None:
+        own = _run(["crontab", "-l"])
     out = []
-    for text, names_user in [(_run(["crontab", "-l"]), False)] + [(read_text_safe(p), True) for p in files]:
+    for text, names_user in [(own, False)] + [(read_text_safe(p), True) for p in files]:
         for m in filter(None, map(_JOB.fullmatch, map(str.strip, text.splitlines()))):
             when, command = SHORT.get(m[1], m[1]), m[2]
             if names_user:      # in the files of the system the user stands before the command

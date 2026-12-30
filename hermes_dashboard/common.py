@@ -31,7 +31,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .config import ADMIN_KEYS, Config, current
+from .config import Config, current, has_admin_key
 from .i18n import _, lang, number
 
 
@@ -509,7 +509,7 @@ def _bill_file(cfg: Config) -> str:
     """Where the only collector of bills (Anthropic) writes, when it has something to collect from: a key, an uploaded
     export, or the file itself."""
     bill, elsewhere = cfg.cache / "anthropic_cost.json", os.environ.get("HERMES_DASHBOARD_ANTHROPIC_COST_CSV") or ""
-    return str(bill) if (bill.is_file() or any(cfg.cache.glob("*cost*.csv")) or any(map(os.environ.get, ADMIN_KEYS))
+    return str(bill) if (bill.is_file() or any(cfg.cache.glob("*cost*.csv")) or has_admin_key(cfg)
                          or os.path.isfile(elsewhere)) else ""
 
 

@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import common, gen_banner, gen_chats, gen_usage, render
+from . import common, gen_banner, gen_chats, gen_usage, render, whose
 from .common import atomic_write, cost_age_days, esc, read_json
 from .config import DEFAULTS, LANG_CHARS, NUMBER_RE, START, Config, child_environment, load_config, set_current
 from .gen_cron import read_jobs
@@ -1217,6 +1217,9 @@ def main(argv=None) -> int:
     ap.add_argument("--port", type=int, default=8648)
     a = ap.parse_args(argv)
     cfg = load_config(a.config)
+    if agent := whose.agent_of(cfg):        # it reads and writes there as long as it runs; only a build can give its rights away
+        raise SystemExit(f"settings: Hermes runs as {agent.name}; start this page as that user, not as root (User= in the service). "
+                         "See \"Which user builds the pages\" in the README")
     Handler.state = State(cfg)
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     sys.stderr.write(f"settings: listening on http://{a.host}:{a.port}/ (config {cfg.path})\n")

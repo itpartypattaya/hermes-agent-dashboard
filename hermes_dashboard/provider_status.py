@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .common import _config_provider, atomic_write, bills, cache_dir, parse_ts, primary_id, read_json, recorded_id, reserves, tz
-from .config import ADMIN_KEYS, Config, child_environment, current
+from .config import ADMIN_KEYS, Config, child_environment, current, has_admin_key  # noqa: F401 — embedded.py takes ADMIN_KEYS from here
 from .whose import changeable, other_agent, refused
 
 FILE = "provider-status.json"
@@ -42,6 +42,12 @@ _UNIT_S = {"d": 86400, "h": 3600, "m": 60, "s": 1}
 
 def _named(cfg: Config) -> str:
     return os.environ.get("HERMES_DASHBOARD_HERMES_CLI") or str(cfg.get("paths.hermes_cli") or "")
+
+
+def is_question(args) -> bool:
+    """One of the two things the pages ask, and nothing else: root runs its command with these words for the child, see unroot.py."""
+    return args == ["auth", "list"] or (isinstance(args, list) and len(args) == 4 and args[::3] == ["usage", "--json"] and args[1] == "--provider"
+                                        and isinstance(args[2], str) and bool(_PROVIDER_RE.fullmatch(args[2])))
 
 
 def command(cfg: Config) -> str | None:
@@ -84,6 +90,8 @@ def none_found(cfg: Config) -> str:
 
 def _ask(cfg: Config, cli: str, *args: str) -> tuple[int, str, str]:
     """(exit code, stdout, last line of stderr); code -1 = the command did not run."""
+    if callable(cfg.ask_root):
+        return cfg.ask_root(*args)
     env = child_environment(cfg.home, {"PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"}, credentials=False)
     if cfg.data:
         env.pop("PYTHONPATH", None)     # it is there for this engine
@@ -294,4 +302,4 @@ def bill_without_key(cfg: Config | None = None) -> bool:
     """The real bill came from the Cost API and the key is not in the environment (any more): it will not be renewed."""
     cfg = cfg or current()
     found = [read_json(cfg.path_in_home(f)) for f in bills(cfg)]
-    return any(isinstance(b, dict) and b.get("source") == "admin_api" for b in found) and not any(os.environ.get(k) for k in ADMIN_KEYS)
+    return any(isinstance(b, dict) and b.get("source") == "admin_api" for b in found) and not has_admin_key(cfg)
