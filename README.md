@@ -425,7 +425,7 @@ touches its folder; it cannot become root again. The other stays root and only p
 programs of the agent do not see the key), runs the command named in `paths.hermes_cli`, and reads its crontab. For this:
 
 * the dashboard and the Python that runs it lie where everybody can read and only root can write, `/opt` for example, not in `/root`;
-* `paths.out_dir` lies outside the folder of the agent, or belongs to the agent. If the agent can change the way there but not write, the build ends with an error.
+* `paths.out_dir` lies outside the folder of the agent, or belongs to the agent (the rights of a group are not enough). If the agent can change the way there but not write, the build ends with an error.
 
 The part without rights began as a copy of root, and its memory still holds what root had in its environment. The system lets nobody look into it from outside, but a hole in
 Python or SQLite itself could; so keep other secrets out of the environment and the crontab of that build.

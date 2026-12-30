@@ -115,6 +115,13 @@ class WhatTheAgentPutsInTheWay(RootCase):
         page, log = self.pages()
         self.assertNotIn(SECRET, page + log)
 
+    def test_a_system_that_lets_others_look_into_it_ends_the_build(self):
+        self.built_by_another()
+        self.assertEqual(self.split(lambda *_args: []), [])
+        with mock.patch.object(unroot, "open", create=True, side_effect=lambda path, *how: open(os.devnull if "environ" in path else path, *how)), \
+                self.assertRaises(SystemExit):
+            self.split(lambda *_args: [])
+
     def test_it_cannot_have_the_rights_of_a_third_user(self):
         """A home of root the agent may write into: whose agent it is, tells who put the file there, not what it leads to."""
         theirs = self.outside / "of-a-third"
@@ -289,29 +296,69 @@ class WhereItCannotBeDone(RootCase):
         self.assertNotEqual(self.command().returncode, 0)
         self.assertEqual(self.under(of_root), [])
 
-    def test_the_agent_writes_with_the_groups_it_has(self):
-        pages = self.outside / "pages"
-        pages.mkdir(exist_ok=True)
-        os.chown(pages, 0, 4242)
-        pages.chmod(0o775)
+    def test_the_way_is_the_one_the_system_goes(self):
+        """`..` after a link is the folder above the place it leads to, and a folder open to all is safe above a file only."""
+        agent = whose.Agent(AGENT, AGENT, "/", "somebody", frozenset({AGENT}))
+        tmp, deep, pages = self.outside / "tmp", self.outside / "a" / "deep", self.outside / "link"
+        tmp.mkdir()
+        tmp.chmod(0o1777)
+        deep.mkdir(parents=True)
+        (self.outside / "a" / "of-root").mkdir()
+        (tmp / "turned").symlink_to(deep)
+        os.chown(tmp / "turned", AGENT, AGENT, follow_symlinks=False)
+        (tmp / "of-root").mkdir()
+        for leads_to, turned in ((f"{tmp}/turned/../of-root", True), ("tmp/turned/../of-root", True), (str(tmp), True), (f"{tmp}/of-root", False),
+                                 ("a/deep/../of-root", False)):
+            with self.subTest(leads_to):
+                pages.symlink_to(leads_to)
+                self.assertEqual(whose.can_change(pages, agent), turned)
+                self.assertEqual(bool(whose.changeable(pages)), turned)
+                pages.unlink()
+        pages.symlink_to("link")
+        self.assertFalse(whose.can_change(pages, agent))        # to itself: the look at it has an end
+
+    def test_somebody_quicker_than_the_folder_of_the_pages(self):
+        """The folder is not there yet, and lies where everybody may make one."""
+        tmp, of_root = self.outside / "tmp", self.outside / "of-root"
+        tmp.mkdir()
+        tmp.chmod(0o1777)
+        of_root.mkdir()
+        self.settings["paths"]["out_dir"] = str(tmp / "pages")
         self.built_by_another()
 
-        def make(_cfg, _lang, out):
-            (out / "index.html").write_text(" ".join(map(str, sorted(os.getgroups()))), encoding="utf-8")
-            return [out / "index.html"]
-        with mock.patch("os.getgrouplist", return_value=[AGENT, 4242, 0]):
-            self.assertEqual(self.split(make), [pages / "index.html"])
-        self.assertEqual((pages / "index.html").read_text(encoding="utf-8"), f"4242 {AGENT}")
+        def quick():
+            (tmp / "pages").mkdir()
+            os.chown(tmp / "pages", AGENT, AGENT)
+            return ""
+        with mock.patch.object(unroot, "_own_crontab", quick), self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            unroot.build(config.Config(self.settings), None, tmp / "pages", whose.agent_of(self.cfg), lambda *_args: [])
+        self.assertEqual(self.under(tmp / "pages"), [])
+
+    def test_the_build_gets_none_of_the_groups_this_system_has_for_the_user(self):
+        """The user of a container may only share its number with one who is in `adm` or `docker` here."""
+        self.built_by_another()
+        looked = self.outside / "looked"
+        looked.touch()
+        looked.chmod(0o666)
+
+        def make(*_args):
+            looked.write_text(" ".join(map(str, os.getgroups())), encoding="utf-8")
+            return []
+        with mock.patch("pwd.getpwuid", return_value=mock.Mock(pw_gid=AGENT, pw_dir="/", pw_name="somebody")), \
+                mock.patch("os.getgrouplist", return_value=[AGENT, 4242, 0]):
+            self.assertEqual(whose.agent_of(self.cfg).groups, {AGENT, 4242, 0})
+            self.split(make)
+        self.assertIn(looked.read_text(encoding="utf-8"), ("", str(AGENT)))
 
     def test_a_folder_a_group_of_the_agent_may_write_into_is_the_agents(self):
         pages = self.outside / "pages"
         pages.mkdir(exist_ok=True)
         os.chown(pages, 0, 4242)
         pages.chmod(0o775)
-        agent = whose.Agent(AGENT, AGENT, "/", "somebody")
-        self.assertFalse(whose.can_change(pages, agent))
-        with mock.patch("os.getgrouplist", return_value=[AGENT, 4242]):
-            self.assertTrue(whose.can_change(pages, agent))
+        for group in (4242, 0):         # that of root as well
+            os.chown(pages, 0, group)
+            for groups, may in ({AGENT}, False), ({AGENT, group}, True):
+                self.assertEqual(whose.can_change(pages, whose.Agent(AGENT, AGENT, "/", "somebody", frozenset(groups))), may)
 
     def test_rights_that_cannot_be_given_up_end_the_build(self):
         self.built_by_another()

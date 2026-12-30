@@ -64,17 +64,27 @@ def _anothers(path, me: int, on_the_way: bool = False) -> bool:
 
 
 def _way(path):
-    """(everything on the way to this file, is it a folder above): the file, the folders, and the same for every link on the way."""
-    seen, todo = set(), [os.path.abspath(path), os.path.realpath(path)]
-    while todo:
-        whole = Path(todo.pop())
-        for part in (whole, *whole.parents):
-            if part in seen:
-                continue
-            seen.add(part)
-            yield part, part != whole
-            if part.is_symlink():
-                todo.append(os.path.normpath(os.path.join(os.path.realpath(part.parent), os.readlink(part))))
+    """(what the system passes on the way to this file, is it above it), from the top: folders, links, and where those lead."""
+    at, rest, links = Path("/"), list(Path(os.getcwd(), path).parts[1:]), 0
+    yield at, bool(rest)
+    while rest:
+        name = rest.pop(0)
+        if name == "..":            # of the folder a link has led to, not of the one the link lies in
+            at = at.parent
+            continue
+        part = at / name
+        yield part, bool(rest)
+        try:
+            leads_to = Path(os.readlink(part))
+        except OSError:             # no link
+            at = part
+            continue
+        links += 1
+        if links > 40:              # nor does the system go on
+            return
+        rest[:0] = leads_to.parts[1:] if leads_to.is_absolute() else leads_to.parts
+        if leads_to.is_absolute():
+            at = Path("/")
 
 
 def changeable(path) -> Path | None:
@@ -116,11 +126,7 @@ class Agent(NamedTuple):
     gid: int
     home: str           # of the user, not of Hermes
     name: str
-
-    @property
-    def groups(self) -> list[int]:
-        """All of that user, as in a login of his; never the group of root. A user of a container has the one."""
-        return sorted({self.gid, *os.getgrouplist(self.name, self.gid)} - {0})
+    groups: frozenset       # what it may change through them; the build gets none, see unroot.become()
 
 
 def agent_of(cfg: Config) -> Agent | None:
@@ -141,21 +147,24 @@ def agent_of(cfg: Config) -> Agent | None:
     try:
         user = pwd.getpwuid(st.st_uid)
         gid, home, name = user.pw_gid, user.pw_dir, user.pw_name
+        groups = {gid, *os.getgrouplist(name, gid)}
     except KeyError:                    # a user of a container
         gid, home, name = st.st_gid, str(cfg.home), f"uid {st.st_uid}"
-    return Agent(st.st_uid, gid or 65534, home, name)       # never the group of root
+        groups = {gid}
+    return Agent(st.st_uid, gid or 65534, home, name, frozenset(groups))       # never the group of root
 
 
 def can_change(path, agent: Agent) -> bool:
     """Can the agent change this path or anything on the way to it?"""
-    groups = agent.groups
     for part, above in _way(path):
         try:
             st = os.lstat(part)
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             continue
-        open_to_all = st.st_mode & stat.S_IWOTH and not (st.st_mode & stat.S_ISVTX and above)
-        if st.st_uid == agent.uid or not stat.S_ISLNK(st.st_mode) and (open_to_all or st.st_mode & stat.S_IWGRP and st.st_gid in groups):
+        except OSError:             # a file system that keeps root out
+            return True
+        may_write = st.st_mode & stat.S_IWOTH or st.st_mode & stat.S_IWGRP and st.st_gid in agent.groups
+        if st.st_uid == agent.uid or may_write and not stat.S_ISLNK(st.st_mode) and not (above and st.st_mode & stat.S_ISVTX):
             return True
     return False
 

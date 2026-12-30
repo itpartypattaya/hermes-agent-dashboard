@@ -114,6 +114,8 @@ def build(cfg: Config, lang: str | None, out_dir: Path, agent: whose.Agent, make
     if by_agent:
         return _both(cfg, lang, out_dir, agent, make, cli, names, False)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if whose.can_change(out_dir, agent):                    # it was not there, and somebody was quicker
+        raise SystemExit(f"[owner] {agent.name} can change {out_dir}, which was made just now; nothing is written there")
     with _BuildLock(out_dir) as lock:
         if not lock.held:
             return []
@@ -255,13 +257,12 @@ def become(agent: whose.Agent) -> None:
         os.setsid()
     with open(os.devnull, "rb") as nothing:
         os.dup2(nothing.fileno(), 0)
-    groups = agent.groups           # its own, in the place of those of root
-    os.setgroups(groups)
+    os.setgroups([])                # nor those this system knows for the user: one of a container may only share the number
     os.setgid(agent.gid)
     os.setuid(agent.uid)            # from root all three, with the saved one
     if {os.getuid(), os.geteuid()} != {agent.uid} or {os.getgid(), os.getegid()} != {agent.gid}:
         raise PermissionError("the rights of root were not given up")
-    if sys.platform != "darwin" and not set(os.getgroups()) <= set(groups):        # there it names the groups of the user, whatever was set
+    if sys.platform != "darwin" and os.getgroups() not in ([], [agent.gid]):        # there it names the groups of the user, whatever was set
         raise PermissionError("the groups of root were not given up")
     try:
         os.setuid(0)
