@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .common import _config_provider, atomic_write, bills, cache_dir, parse_ts, primary_id, read_json, recorded_id, reserves, tz
 from .config import ADMIN_KEYS, Config, child_environment, current
+from .whose import changeable, other_agent, refused
 
 FILE = "provider-status.json"
 TIMEOUT_S = 45
@@ -39,12 +40,25 @@ _UNIT_S = {"d": 86400, "h": 3600, "m": 60, "s": 1}
 
 # ── asking ────────────────────────────────────────────────────────────
 
+def _named(cfg: Config) -> str:
+    return os.environ.get("HERMES_DASHBOARD_HERMES_CLI") or str(cfg.get("paths.hermes_cli") or "")
+
+
 def command(cfg: Config) -> str | None:
     """The `hermes` to ask: the one named in the settings, else the one of this agent, else the one on PATH.
-    "" = switched off, None = there is none. Cron starts with a bare PATH, hence the usual places first."""
-    named = os.environ.get("HERMES_DASHBOARD_HERMES_CLI") or str(cfg.get("paths.hermes_cli") or "")
+    "" = switched off, None = there is none. Cron starts with a bare PATH, hence the usual places first.
+    Of an agent of another user only a named one is asked, and only if that user cannot change it."""
+    named = _named(cfg)
+    if named.lower() == "off":
+        return ""
     if named:
-        return "" if named.lower() == "off" else os.path.expanduser(named)
+        cli = os.path.expanduser(named)
+    else:
+        cli = None if other_agent(cfg) else _found(cfg)
+    return None if cli and refused(cfg, shutil.which(cli) or cli) else cli
+
+
+def _found(cfg: Config) -> str | None:
     venv = cfg.home / "hermes-agent" / "venv"
     places = [Path(cfg.venv_python).parent] if cfg.venv_python else []
     for place in places + [venv / "bin", venv / "Scripts"]:
@@ -55,11 +69,26 @@ def command(cfg: Config) -> str | None:
     return str(usual) if usual.is_file() else shutil.which("hermes")
 
 
+def none_found(cfg: Config) -> str:
+    """Why command() has none to ask, for the log."""
+    named = _named(cfg)
+    if named.lower() == "off":
+        return "hermes is switched off in paths.hermes_cli or HERMES_DASHBOARD_HERMES_CLI"
+    cli = os.path.expanduser(named) if named else _found(cfg)
+    if not cli:
+        return "no hermes command found; name it in paths.hermes_cli"
+    at = changeable(shutil.which(cli) or cli)
+    return (f"{cli} is not asked: " + (f"another user can change {at}" if at else "it would load the plugins of another user's agent")
+            + "; paths.hermes_cli may name a command that only the one who builds can change, see the README")
+
+
 def _ask(cfg: Config, cli: str, *args: str) -> tuple[int, str, str]:
     """(exit code, stdout, last line of stderr); code -1 = the command did not run."""
     env = child_environment(cfg.home, {"PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"}, credentials=False)
     if cfg.data:
         env.pop("PYTHONPATH", None)     # it is there for this engine
+    if other_agent(cfg):
+        del env["HERMES_HOME"]          # Hermes runs the plugins of its home: the named command has to know the home itself
     try:
         r = subprocess.run([cli, *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=TIMEOUT_S)
@@ -178,7 +207,7 @@ def refresh(cfg: Config) -> None:
     old, now, said = _read(), time.time(), []
     if cli is None:
         save(cache_dir() / FILE, old, "no hermes command")
-        print("[collector] provider_status: no hermes command found; name it in paths.hermes_cli", file=sys.stderr)
+        print("[collector] provider_status: " + none_found(cfg), file=sys.stderr)
         return
 
     def silent(pid):

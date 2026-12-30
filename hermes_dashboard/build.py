@@ -1,6 +1,6 @@
 """Build the dashboard pages: collect data once, render every configured language.
 
-    python -m hermes_dashboard.build [--config dashboard.json] [--out DIR] [--lang xx]
+    bin/hermes-agent-dashboard build [--config dashboard.json] [--out DIR] [--lang xx]
 
 Order per run: collectors (quota / billing caches, fail-open) → host facts →
 KPIs → generators → pages. Everything degrades: a missing DB gives "—", a
@@ -22,13 +22,13 @@ from pathlib import Path
 from . import (embedded, gen_advice, gen_approvals, gen_attention, gen_banner, gen_channels, gen_connectors, gen_cron, gen_cron_history,
                gen_events, gen_helpers, gen_log_errors, gen_memory_map, gen_memory_work, gen_models, gen_prompt, gen_rules, gen_security,
                gen_settings_file, gen_skill_use, gen_tool_failures, gen_turns, gen_usage, gen_year, history, periods, provider_status, quota_history, render, sysinfo,
-               usage_history)
+               usage_history, whose)
 from .common import (active, atomic_write, bills, deliberate_paid, esc, fallback, fill_zone, fmt_tok, home, lost_zone,
                      read_text_safe, recorded_id, scalar, sessions_from, usage_from, yaml_get)
 from .gen_banner import chain_card, fallback_words
 from .gen_memory import (MEMORY_UNKNOWN, facts_tile, facts_total, holo_store, _memory_dict, facts_caption, memory_facts, pct_txt, s,  # noqa: F401
                          view_memory)
-from .config import Config, child_environment, load_budgets_env, load_config, set_current
+from .config import START, Config, child_environment, load_budgets_env, load_config, set_current
 from .i18n import _, punctuate, set_lang
 
 
@@ -68,7 +68,7 @@ def run_collectors(cfg: Config) -> None:
     env = child_environment(cfg.home, {"PYTHONPATH": str(Path(__file__).parent.parent), "HERMES_DASHBOARD_CACHE_DIR": str(cfg.cache)})
     jobs = []
     if bills(cfg):
-        jobs.append(("anthropic_cost", [sys.executable, "-m", "hermes_dashboard.collectors.anthropic_cost"]))
+        jobs.append(("anthropic_cost", [sys.executable, "-c", START, "hermes_dashboard.collectors.anthropic_cost"]))
     for name, cmd in jobs:
         # A hung network call must not cost the whole build: the page renders
         # from the previous cache and stderr says why.
@@ -192,13 +192,16 @@ def config_map_html(cfg: Config, lang: str) -> str:
     """Config view: gen_config under the Hermes venv python (needs yaml + core), else last good cache."""
     py = cfg.venv_python
     html = ""
+    if whose.other_agent(cfg):          # nor the last good one: it lies where the agent could have written it
+        return (f'<section class="view" id="v-cfg"><div class="vh"><div class="kick">{_("Configuration")}</div><h1>{_("Config")}</h1>'
+                f'<p>{esc(whose.why_not())}</p></div></section>')
     if py and Path(py).is_file():
         env = child_environment(cfg.home, {"HERMES_DASHBOARD_LANG": lang,
                                            "PYTHONPATH": str(Path(__file__).parent.parent)})
         if cfg.path:
             env["HERMES_DASHBOARD_CONFIG"] = str(cfg.path)
         try:
-            r = subprocess.run([py, "-m", "hermes_dashboard.gen_config"], env=env, capture_output=True,
+            r = subprocess.run([py, "-c", START, "hermes_dashboard.gen_config"], env=env, capture_output=True,
                                text=True, timeout=120)
             if r.stderr:
                 sys.stderr.write(r.stderr)
@@ -282,6 +285,8 @@ def build_all(cfg: Config, only_lang: str | None = None, out_dir: Path | None = 
 
 
 def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
+    for line in whose.warnings(cfg):
+        print(f"[owner] {line}", file=sys.stderr)
     if not cfg.data:        # the plugin reads one settings file, and this one may set any variable, a key included
         load_budgets_env(cfg)   # HERMES_DASHBOARD_QUOTA_ALERT_PCT etc. reach the collectors without a wrapper
     _warn_primary_mismatch(cfg)

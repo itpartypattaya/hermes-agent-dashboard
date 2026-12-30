@@ -1961,5 +1961,6 @@
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "Рядом с названием — сколько раз всего, вместе с запусками по расписанию и командами, и когда в последний раз.",
   "last {d}": "посл. {d}",
   "reasoning {p}": "рассуждение {p}",
-  "Part of Hermes": "Часть Hermes"
+  "Part of Hermes": "Часть Hermes",
+  "Another user than the one who builds these pages can change the folder or the programs of the agent, so the build starts nothing from there. Build the pages as the user of Hermes.": "Папку или программы агента может изменить другой пользователь, не тот, кто собирает эти страницы, поэтому сборка ничего оттуда не запускает. Собирайте страницы под пользователем Hermes."
 }

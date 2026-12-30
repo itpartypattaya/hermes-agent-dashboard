@@ -9,10 +9,12 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
 PY="${HERMES_DASHBOARD_PYTHON:-python3}"
+# Not `python -m`: that looks for modules in the current folder first, and it may be one the agent writes into (START in config.py).
+START="import sys; sys.path[:1] == [''] and sys.path.pop(0); import runpy; sys.argv.pop(0); runpy.run_module(sys.argv[0], run_name='__main__', alter_sys=True)"
 cmd="${1:-build}"; shift || true
 case "$cmd" in
-  build)    exec "$PY" -m hermes_dashboard.build "$@" ;;
-  settings) exec "$PY" -m hermes_dashboard.settings "$@" ;;
-  check)    exec "$PY" -m unittest discover -s "$HERE/tests" "$@" ;;
+  build)    exec "$PY" -c "$START" hermes_dashboard.build "$@" ;;
+  settings) exec "$PY" -c "$START" hermes_dashboard.settings "$@" ;;
+  check)    exec "$PY" -c "$START" unittest discover -s "$HERE/tests" "$@" ;;
   *) echo "usage: hermes-agent-dashboard build|settings|check [args]" >&2; exit 2 ;;
 esac

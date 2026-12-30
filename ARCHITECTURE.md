@@ -36,6 +36,7 @@ else may import them without a check.
 - `provider_status.py`, `gen_memory_map.py`: the only questions to the command `hermes`.
 - The defaults of Hermes, for the Config page inside it: `plugin_api.py` reads `DEFAULT_CONFIG` of `hermes_cli.config`, a module Hermes publishes for plugins, and
   hands it to the build on the standard input (`--defaults`, `cfg.defaults`). The build itself imports nothing of the core.
+- `whose.py`: whether the agent belongs to the user who builds.
 - `setting_notes.py`: what a setting of Hermes does, in one sentence, for the same page. Written here and checked against the code of Hermes; the contract
   test finds a setting that was renamed or dropped, not one whose meaning has changed.
 - `i18n.py`, `locales/*.json`: the English text is the key; `Style` is what a language does with numbers, dates, plurals and marks.
@@ -50,6 +51,9 @@ else may import them without a check.
 5. **Data is text.** Everything from outside goes through `esc()`, values in SQL through parameters or `sql_str()`.
 6. **The page of the plugin sends nothing** and runs only scripts with the word of its build (`cfg.nonce`).
 7. **No private strings in the repository.** The demo and the tests are made up; the hygiene test looks for the rest.
+8. **Nothing of another user is started.** The agent writes into its home, so whatever a build starts from there, or gives that home to, asks `other_agent()` in
+   `whose.py` first; `git` goes through `sysinfo.git()`,
+   except in `gen_config.py`, which is not started at all then. A module is started with `START` of `config.py`: `python -m` looks in the current folder first (the plugin uses it with `cwd=ROOT`).
 
 ## To add a card
 

@@ -1918,5 +1918,6 @@
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "بجانب الاسم: عدد المرات الإجمالي، بما فيها المهام المجدولة والأوامر، وآخر مرة.",
   "last {d}": "آخر مرة {d}",
   "reasoning {p}": "الاستدلال {p}",
-  "Part of Hermes": "جزء من Hermes"
+  "Part of Hermes": "جزء من Hermes",
+  "Another user than the one who builds these pages can change the folder or the programs of the agent, so the build starts nothing from there. Build the pages as the user of Hermes.": "يستطيع مستخدم غير الذي يبني هذه الصفحات تغيير مجلد الوكيل أو برامجه، ولذلك لا يشغّل البناء شيئًا من هناك. ابنِ الصفحات بمستخدم Hermes."
 }

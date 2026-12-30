@@ -208,6 +208,8 @@ The rest of this page is about an installation on a web server; the numbers and 
 
 ### On your own web server
 
+Do this as the user Hermes runs as, not as root: [which user builds the pages](#which-user-builds-the-pages).
+
 ```bash
 git clone https://github.com/itpartypattaya/hermes-agent-dashboard ~/.hermes/hermes-agent-dashboard
 mkdir -p ~/.hermes/dashboard ~/.hermes/logs
@@ -411,6 +413,34 @@ disagree, trust the English one. The pictures are redrawn from the
 demo by `python tools/make_screenshots.py` (needs `playwright`, `pillow`, `pyyaml` and Chrome; nothing else in the repo does).
 
 ## Deployment notes
+
+### Which user builds the pages
+
+**The one Hermes runs as, and not root.** The build starts programs that lie in the folder of the agent: `hermes`, the Python of its venv, the exporter of
+the memory plugin, `git`. The agent can write there. Built by root, or by any other user than its own, whatever it puts there would run with
+the rights of that user.
+
+So a build that finds the agent to be somebody else's starts nothing from there and says so in the log (`[owner] …`). It still has
+the numbers of `state.db`, but no Config, no memory map, no new reading of the quota and the keys, no git; the capability map needs a YAML library in the Python
+that builds. From a `budgets.env` that user can change it takes only the numbers of `budgets.example.env`. It goes by the owners of the files and, for root, by the rights of
+the group and of others; rights given by an ACL are not looked at. An agent that runs as root itself, in a container too, looks like one of root: nothing warns you there.
+
+This closes the programs, not everything: a build by root still reads and writes in a folder where the agent can put a link in the place of a file.
+Nor can it protect itself when the dashboard or its `dashboard.json` lies there too.
+
+* **Hermes in Docker, cron on the host.** As a user of your own, not root, start the container with `-e HERMES_UID=$(id -u) -e HERMES_GID=$(id -g)`: its files are then
+  yours, and your own crontab builds the pages.
+* **If it has to be another user**, keep the dashboard and `dashboard.json` in a folder only that user can write to, and name in `paths.hermes_cli`
+  a script of that user, with its whole path. The script changes to the user of the agent itself, for example:
+
+  ```sh
+  #!/bin/sh
+  exec docker exec CONTAINER hermes "$@"
+  ```
+
+  It is not told where the home of the agent is (`HERMES_HOME`): Hermes started by root with that home would load its plugins as root.
+
+### The rest
 
 * Regenerate from cron (`examples/crontab`). A build takes seconds and writes atomically,
   so a reader never catches half a page.

@@ -12,10 +12,9 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from datetime import datetime, timedelta
 
-from . import gen_connectors
+from . import gen_connectors, sysinfo
 from .common import duration, esc, home, kpi, parse_ts, read_text_safe, recall, sec, tz, yaml_get
 from .config import DEFAULTS, current
 from .gen_cron import failed_status, job_problems, read_jobs
@@ -118,13 +117,8 @@ def watchdog_state(jid: str) -> tuple[str, str, str]:
 
 
 def file_git_date(rel: str) -> str:
-    try:
-        out = subprocess.run(["git", "-C", str(home()), "log", "-1", "--format=%cs", "--", rel],
-                             capture_output=True, text=True, timeout=10).stdout.strip()
-        if out:
-            return out
-    except (OSError, subprocess.SubprocessError):
-        pass
+    if out := sysinfo.git("log", "-1", "--format=%cs", "--", rel):
+        return out
     p = home() / rel
     return datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d") if p.is_file() else "—"
 

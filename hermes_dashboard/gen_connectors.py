@@ -33,6 +33,7 @@ from .common import esc, fmt_age, home, parse_ts, primary, read_text_safe, recor
 from .config import Config, current
 from .i18n import _, pl, set_lang
 from .read_yaml import read_yaml
+from .whose import other_agent
 from . import gen_memory, gen_memory_work, gen_settings_file, gen_tool_failures, render, skill_files, sysinfo
 
 DAY = 86400
@@ -109,7 +110,7 @@ def load_yaml_config() -> dict | None:
         sys.stderr.write(f"[connectors] config.yaml did not parse ({type(e).__name__}), see: hermes config check\n")
         return None
     py = current().venv_python
-    if py and os.path.isfile(py):
+    if py and os.path.isfile(py) and not other_agent(current()):
         try:
             r = subprocess.run([py, str(Path(__file__).parent / "read_yaml.py"), str(p)],
                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
@@ -118,7 +119,7 @@ def load_yaml_config() -> dict | None:
                 return _dict(json.loads(r.stdout or "{}"))
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
-    sys.stderr.write("[connectors] config.yaml could not be read: no YAML library, no venv python, or a broken file; the capability map is minimal\n")
+    sys.stderr.write("[connectors] config.yaml could not be read: no YAML library, no venv python that may be started, or a broken file; the capability map is minimal\n")
     return None
 
 

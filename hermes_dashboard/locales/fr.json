@@ -1918,5 +1918,6 @@
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "À côté du nom : le nombre total d’utilisations, tâches planifiées et commandes comprises, et la dernière fois.",
   "last {d}": "dern. {d}",
   "reasoning {p}": "raisonnement {p}",
-  "Part of Hermes": "Partie de Hermes"
+  "Part of Hermes": "Partie de Hermes",
+  "Another user than the one who builds these pages can change the folder or the programs of the agent, so the build starts nothing from there. Build the pages as the user of Hermes.": "Un autre utilisateur que celui qui génère ces pages peut modifier le dossier ou les programmes de l’agent ; la génération ne lance donc rien depuis cet endroit. Générez les pages avec l’utilisateur de Hermes."
 }

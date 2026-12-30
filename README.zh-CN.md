@@ -182,6 +182,8 @@ hermes plugins install hermes-agent-dashboard --enable
 
 ### 在自己的 Web 服务器上
 
+请用运行 Hermes 的用户执行以下步骤，不要用 root：[用哪个用户构建页面](#用哪个用户构建页面)。
+
 ```bash
 git clone https://github.com/itpartypattaya/hermes-agent-dashboard ~/.hermes/hermes-agent-dashboard
 mkdir -p ~/.hermes/dashboard ~/.hermes/logs
@@ -356,6 +358,31 @@ Hermes 的另外六种语言可按需开启：德语（`de`）、法语（`fr`�
 截图由 `python tools/make_screenshots.py` 根据演示数据重新生成（需要 `playwright`、`pillow`、`pyyaml` 和 Chrome；仓库的其他部分都不需要它们）。
 
 ## 部署说明
+
+### 用哪个用户构建页面
+
+**用运行 Hermes 的用户，不要用 root。** 构建会启动智能体文件夹中的程序：`hermes`、其 venv 中的 Python、记忆插件的导出程序和 `git`。智能体可以写入这个文件夹。
+如果由 root 或其他用户构建，智能体放在那里的任何东西都会以该用户的权限运行。
+
+因此，当构建发现智能体属于别的用户时，不会启动其中的任何程序，并在日志中说明（`[owner] …`）。`state.db` 中的数字仍然可用，但没有 Config、记忆地图、
+新的配额与密钥读数以及 git；能力地图则需要构建所用的 Python 带有 YAML 库。对于该用户可以修改的 `budgets.env`，只读取 `budgets.example.env` 中列出的那几个数字。构建依据的是文件的所有者，由 root 构建时还会检查
+用户组和其他用户的权限；不检查通过 ACL 授予的权限。如果智能体本身以 root 运行（包括在容器中），就无法与 root 自己的区分开，也不会有警告。
+
+这只解决了程序启动的问题：root 构建仍会在该文件夹中读写，而智能体可以把那里的文件换成链接。如果仪表盘本身或它的 `dashboard.json` 也放在那里，
+构建同样无法保护自己。
+
+* **Hermes 在 Docker 中，cron 在宿主机上。** 用你自己的用户（不要用 root）启动容器，并加上 `-e HERMES_UID=$(id -u) -e HERMES_GID=$(id -g)`：文件就归你所有，用你自己的 crontab 构建页面即可。
+* **如果必须使用其他用户**，请把仪表盘和 `dashboard.json` 放在只有该用户可写的文件夹中，并在 `paths.hermes_cli` 中写上该用户自己的脚本的完整路径。
+  脚本要自行切换到智能体的用户，例如：
+
+  ```sh
+  #!/bin/sh
+  exec docker exec CONTAINER hermes "$@"
+  ```
+
+  脚本不会得知智能体的主目录（`HERMES_HOME`）：root 若以该目录启动 Hermes，就会以 root 身份加载其中的插件。
+
+### 其他说明
 
 * 通过 cron 重新生成（`examples/crontab`）。构建只需几秒，并以原子方式写入，因此读者绝不会看到半张页面。
 * 页面在设计上是私有的：`noindex`、无页面框架、无密钥，只有汇总数据；**但记忆地图标签页除外**，开启后它会显示智能体所记关于他人的事实文本。

@@ -35,6 +35,7 @@ from .common import esc
 from .config import Config
 from .i18n import _, lang, number, pl, punctuate, set_lang
 from .render import read_style, script_tag
+from .whose import why_not
 
 SUPPORTED_SCHEMAS = (1,)
 # The keys the view reads, and the shape each must have. A snapshot without them
@@ -1095,6 +1096,7 @@ def unavailable(cfg: Config, err: MapUnavailable | None) -> str:
     why = {"not_configured": _("memory_map.plugin_dir is not set in dashboard.json"),
            "no_plugin": _("memory_map.py was not found in the plugin folder"),
            "no_store": _("the memory store file does not exist"),
+           "another_user": why_not().rstrip(".。"),
            "timeout": _("the export did not finish in {s} s").format(s=f"{err.value:g}" if err and isinstance(err.value, (int, float)) else "?"),
            "not_run": _("the export could not be started"),
            "exit": _("the export failed (exit code {n})").format(n=esc(err.value) if err else "?"),

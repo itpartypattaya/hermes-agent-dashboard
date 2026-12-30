@@ -23,6 +23,7 @@ from pathlib import Path
 from .common import USAGE_FILE as FILE
 from .common import active, bills, cache_dir, chain_steps, db_path, home, read_json, read_text_safe
 from .config import current
+from .whose import other_agent
 
 SESSION = ("id", "source", "model", "started_at", "message_count", "tool_call_count", "input_tokens", "output_tokens", "cache_read_tokens",
            "reasoning_tokens", "api_call_count", "billing_provider", "billing_base_url", "estimated_cost_usd", "actual_cost_usd", "cost_status",
@@ -48,8 +49,13 @@ def record() -> None:
     path, chain = cache_dir() / FILE, _seen_chains()
     path.parent.mkdir(parents=True, exist_ok=True)
     _put_aside_if_damaged(path)
-    os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))            # it names the chats
-    os.chmod(path, 0o600)                                               # also a file that was there with other rights
+    # A link is the business of who made it, unless that is the agent of another user: it could lead anywhere. One that is put
+    # there in the next moment is still followed by SQLite.
+    fd = os.open(path, os.O_CREAT | os.O_WRONLY | (os.O_NOFOLLOW if other_agent(current()) else 0), 0o600)      # it names the chats
+    try:
+        os.chmod(fd if hasattr(os, "fchmod") else path, 0o600)          # also a file that was there with other rights
+    finally:
+        os.close(fd)
     with contextlib.closing(sqlite3.connect(path.absolute().as_uri(), uri=True, isolation_level=None)) as db:
         db.execute("ATTACH ? AS agent", (db_path().absolute().as_uri() + "?mode=ro",))
         db.execute("BEGIN IMMEDIATE")

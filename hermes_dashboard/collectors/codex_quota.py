@@ -46,7 +46,7 @@ def _snapshot() -> dict | None:
     fill_zone(cfg)
     cli = provider_status.command(cfg)
     if not cli:
-        _say("no hermes command found; name it in paths.hermes_cli")
+        _say(provider_status.none_found(cfg))
         return None
     found, why = provider_status.ask_usage(cfg, cli, PROVIDER)
     if found and found["windows"]:

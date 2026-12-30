@@ -1,0 +1,133 @@
+"""Whose agent is it? A build by another user than the one Hermes runs as starts nothing that user can change.
+
+The agent writes into its home: its code, its plugins, config.yaml, the settings of git. Whoever starts something from there
+lends the agent his own rights, and a build by root lends it the machine. Hermes itself is no exception, wherever it is
+installed: it loads the plugins of the home it is given.
+
+Only starting is prevented here. Such a build still reads and writes in a folder of somebody else, so the advice stays:
+build the pages as the user of Hermes. Stdlib only.
+"""
+from __future__ import annotations
+
+import os
+import stat
+from functools import lru_cache
+from pathlib import Path
+
+from .config import Config
+from .i18n import _
+
+# What Hermes writes or runs. In Docker the home itself may belong to root and only these to the agent.
+OF_THE_AGENT = ("state.db", "gateway_state.json", "config.yaml", "cron", "sessions", "memories", "skills", "plugins", "hermes-agent", ".git")
+# What a build starts or loads out of it, looked at together with the folders on the way there.
+STARTED = ("hermes-agent/venv/bin/python", "hermes-agent/venv/bin/hermes", "hermes-agent/venv/pyvenv.cfg", "hermes-agent/venv/lib",
+           "hermes-agent/hermes_cli/__init__.py", "hermes-agent/hermes_cli/config.py", ".git/config")
+
+
+def _me() -> int | None:
+    """None = a system without such owners (Windows)."""
+    return os.geteuid() if hasattr(os, "geteuid") else None
+
+
+@lru_cache(maxsize=None)
+def _has_members(gid: int) -> bool:
+    """Debian gives /usr/local to a group nobody is in: that is no one who could write there. A group this system does not
+    know may be one of a container."""
+    import grp
+    import pwd
+    try:
+        named = grp.getgrgid(gid).gr_mem
+    except KeyError:
+        return True
+    return bool(named) or any(user.pw_gid == gid and user.pw_uid != 0 for user in pwd.getpwall())
+
+
+def _anothers(path, me: int, on_the_way: bool = False) -> bool:
+    """Can a user who is neither the one who builds nor root change what is at this very path? A folder `on_the_way` to
+    a file may be open to all if it is sticky, like /tmp: nobody can swap there what is not his own."""
+    for look in (os.lstat, os.stat):        # a link and what it leads to
+        try:
+            st = look(path)
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError:
+            return True
+        if st.st_uid not in (0, me):
+            return True
+        # Root has the most to lose and looks at the rights as well. For others a group is as a rule their own.
+        sticky = on_the_way and stat.S_ISDIR(st.st_mode) and st.st_mode & stat.S_ISVTX
+        if me == 0 and not stat.S_ISLNK(st.st_mode) and not sticky and (
+                st.st_mode & stat.S_IWOTH or st.st_mode & stat.S_IWGRP and st.st_gid != 0 and _has_members(st.st_gid)):
+            return True
+    return False
+
+
+def changeable(path) -> Path | None:
+    """The first thing on the way to this file that another user can change: the file, a folder above it, a link."""
+    me = _me()
+    if me is None:
+        return None
+    seen, todo = set(), [os.path.abspath(path), os.path.realpath(path)]
+    while todo:
+        whole = Path(todo.pop())
+        for part in (whole, *whole.parents):
+            if part in seen:
+                continue
+            seen.add(part)
+            if _anothers(part, me, on_the_way=part != whole):
+                return part
+            if part.is_symlink():
+                todo.append(os.path.normpath(os.path.join(os.path.realpath(part.parent), os.readlink(part))))
+    return None
+
+
+def other_agent(cfg: Config) -> Path | None:
+    """What another user can change of the agent, None = it is the agent of the one who builds. An agent that runs as root
+    itself, also in a container, cannot be told from the root who builds."""
+    me = _me()
+    if me is None or cfg.data:              # inside Hermes the build is started by Hermes
+        return None
+    for path in (cfg.home, *(cfg.home / name for name in OF_THE_AGENT)):
+        if _anothers(path, me):
+            return path
+    named = [os.path.expanduser(str(cfg.get(key))) for key in ("paths.venv_python", "paths.node") if cfg.get(key)]
+    if cfg.get("memory_map.python"):
+        named.append(cfg.path_in_home(cfg.get("memory_map.python")))
+    if cfg.get("memory_map.plugin_dir"):
+        named.append(cfg.path_in_home(cfg.get("memory_map.plugin_dir")) / "memory_map.py")
+    home = Path(os.path.abspath(cfg.home))
+    for path in (*(cfg.home / name for name in STARTED), *named):
+        if not os.path.lexists(path):
+            continue
+        if me == 0:
+            found = changeable(path)        # programs named in the settings may be anywhere
+        else:                               # the Python of a venv is often a link to one somebody else installed: that is no agent
+            path = Path(os.path.abspath(path))
+            found = next((part for part in (path, *path.parents) if home in part.parents and os.lstat(part).st_uid not in (0, me)), None)
+        if found:
+            return found
+    return None
+
+
+def refused(cfg: Config, program) -> bool:
+    """A program from anywhere else: root, and whoever builds the pages of another user's agent, starts none another user can change."""
+    return bool((_me() == 0 or other_agent(cfg)) and not cfg.data and changeable(program))
+
+
+def why_not() -> str:
+    """For the page, in the place of what was not made."""
+    return _("Another user than the one who builds these pages can change the folder or the programs of the agent, so the build starts nothing from there. "
+             "Build the pages as the user of Hermes.")
+
+
+def warnings(cfg: Config) -> list[str]:
+    """What the log has to say about it, before anything else is done."""
+    found = other_agent(cfg)
+    if not found:
+        return []
+    said = [f"{found} can be changed by another user than the one who builds (uid {_me()}). Nothing of the agent is started: "
+            "no config map, no memory map, no git, and `hermes` only if paths.hermes_cli or HERMES_DASHBOARD_HERMES_CLI names one. Build the pages as the user of Hermes, see \"Which user builds the pages\" in the README"]
+    for what, path in (("the dashboard itself", Path(__file__)), ("its settings file", cfg.path)):
+        if path and (at := changeable(path)):
+            said.append(f"{what} can be changed by that user too ({at}): this build cannot be made safe from the inside")
+    return said
