@@ -3,17 +3,17 @@ efficiency panel, the "cron by API cost" card and per-job token telemetry.
 
 Hermes-cron matches expressions in the agent timezone (config.yaml), the system
 crontab in the host TZ — assumed the same (dashboard.json timezone), so both
-groups share one axis. System jobs are read from the real `crontab -l`.
+groups share one axis. System jobs are read from the real crontabs, see sysinfo.crontab_lines().
 """
 from __future__ import annotations
 
 import json
 import re
 import sqlite3
-import subprocess
 import time
 from contextlib import closing
 
+from . import sysinfo
 from .common import (active, connect_ro, duration, esc, fmt_tok, is_free_row, jobs_path, paid, parse_ts, primary, primary_id, recorded_id, reserves, reserves_stated,
                      sec, usage_from)
 from .config import current
@@ -114,18 +114,11 @@ def _sources() -> str:
 def load_system_jobs():
     if current().data:          # inside Hermes the crontab is not ours to read
         return [], []
-    try:
-        txt = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=5).stdout
-    except (OSError, subprocess.SubprocessError):
-        return [], []
     cfg = current()
     labels = cfg.get("cron.system_jobs", []) or []
     sys_cls = str(cfg.get("cron.system_category.class", "n"))
     plotted, background = [], []
-    for line in txt.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" in line.split()[0]:
-            continue
+    for line in sysinfo.crontab_lines():
         parts = line.split(None, 5)
         if len(parts) < 6:
             continue

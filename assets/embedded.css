@@ -76,7 +76,8 @@ body::before,body::after,.tilebase>.glow,.tilebase>.rim{display:none}
 .cfhd .cfv span+span::before{content:"→";margin-inline-end:6px;font-weight:400;color:var(--ink3)}
 [dir=rtl] .cfhd .cfv span+span::before{content:"←"}
 .cfin td:first-child{padding-inline-start:28px}
-tbody:not(.open):not(.found)>.cfin,#cfall .miss{display:none}
+@media screen{tbody:not(.open):not(.found)>.cfin{display:none}}
+#cfall .miss{display:none}
 [data-show=changed] [data-s]:not([data-s~=changed]),[data-show=added] [data-s]:not([data-s~=added]){display:none}
 .cfn{display:none}
 [data-show=changed] .cfn[data-n=changed],[data-show=added] .cfn[data-n=added],[data-show=all] .cfn[data-n=all],#cfall:not([data-show]) .cfn{display:block}
@@ -88,7 +89,8 @@ tbody:not(.open):not(.found)>.cfin,#cfall .miss{display:none}
   .cfset :is(th,td):first-child{grid-column:1/-1;width:auto;border-bottom:0!important;padding-bottom:0}
   .cfset :is(th,td):not(:first-child){padding-top:4px}
 }
-@media print{.cfctl{display:none}}
+/* paper cannot be clicked: what is folded on the screen is printed open */
+@media print{.cfctl{display:none}.cfsec::details-content{content-visibility:visible}}
 /* the chosen period is a choice, not good news: ink, as the tabs above */
 .pers button{border-radius:8px}
 .pers button[aria-pressed=true]{color:var(--void);background:var(--ink);border-color:var(--ink)}

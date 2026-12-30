@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
+from collections import Counter
 from datetime import datetime, timedelta
 
-from . import gen_connectors
+from . import gen_connectors, sysinfo
 from .common import duration, esc, home, kpi, parse_ts, read_text_safe, recall, sec, tz, yaml_get
 from .config import DEFAULTS, current
 from .gen_cron import failed_status, job_problems, read_jobs
@@ -67,8 +67,9 @@ def tirith_failures_7d() -> tuple[int, float | None] | None:
     rx = re.compile(str(_setting("tirith_regex")), re.IGNORECASE)
     cutoff = datetime.now() - timedelta(days=7)
     line_re = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
-    failures, last, seen, unread = set(), None, False, False      # a warning is in agent.log and in errors.log, and the owner may have named both
+    failures, last, seen, unread = Counter(), None, False, False
     for name in _setting("log_files") or []:
+        here = Counter()
         at = None               # a line without a date continues the record above it
         try:
             with (home() / name).open(encoding="utf-8", errors="ignore") as fh:
@@ -84,12 +85,13 @@ def tirith_failures_7d() -> tuple[int, float | None] | None:
                         continue
                     if at is not None:
                         last = max(last or 0.0, at.timestamp())
-                    failures.add((at, line.strip()))
+                    here[at, line.strip()] += 1
         except FileNotFoundError:
             continue
         except OSError:
             unread = True
-    n = len(failures)
+        failures |= here        # the larger count, not the sum: a warning is in agent.log and in errors.log, and the owner may have named both
+    n = sum(failures.values())
     return (n, last) if n or (seen and not unread) else None
 
 
@@ -118,13 +120,8 @@ def watchdog_state(jid: str) -> tuple[str, str, str]:
 
 
 def file_git_date(rel: str) -> str:
-    try:
-        out = subprocess.run(["git", "-C", str(home()), "log", "-1", "--format=%cs", "--", rel],
-                             capture_output=True, text=True, timeout=10).stdout.strip()
-        if out:
-            return out
-    except (OSError, subprocess.SubprocessError):
-        pass
+    if out := sysinfo.git("log", "-1", "--format=%cs", "--", rel):
+        return out
     p = home() / rel
     return datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d") if p.is_file() else "—"
 

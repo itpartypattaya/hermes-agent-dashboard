@@ -1,6 +1,6 @@
 """Build the dashboard pages: collect data once, render every configured language.
 
-    python -m hermes_dashboard.build [--config dashboard.json] [--out DIR] [--lang xx]
+    bin/hermes-agent-dashboard build [--config dashboard.json] [--out DIR] [--lang xx]
 
 Order per run: collectors (quota / billing caches, fail-open) → host facts →
 KPIs → generators → pages. Everything degrades: a missing DB gives "—", a
@@ -22,13 +22,13 @@ from pathlib import Path
 from . import (embedded, gen_advice, gen_approvals, gen_attention, gen_banner, gen_channels, gen_connectors, gen_cron, gen_cron_history,
                gen_events, gen_helpers, gen_log_errors, gen_memory_map, gen_memory_work, gen_models, gen_prompt, gen_rules, gen_security,
                gen_settings_file, gen_skill_use, gen_tool_failures, gen_turns, gen_usage, gen_year, history, periods, provider_status, quota_history, render, sysinfo,
-               usage_history)
-from .common import (active, atomic_write, bills, deliberate_paid, esc, fallback, fill_zone, fmt_tok, home, lost_zone,
+               usage_history, whose)
+from .common import (active, atomic_write, bills, deliberate_paid, esc, fallback, fill_zone, fmt_tok, home, lost_zone, message_lines,
                      read_text_safe, recorded_id, scalar, sessions_from, usage_from, yaml_get)
 from .gen_banner import chain_card, fallback_words
 from .gen_memory import (MEMORY_UNKNOWN, facts_tile, facts_total, holo_store, _memory_dict, facts_caption, memory_facts, pct_txt, s,  # noqa: F401
                          view_memory)
-from .config import Config, child_environment, load_budgets_env, load_config, set_current
+from .config import START, Config, child_environment, current, load_budgets_env, load_config, set_current
 from .i18n import _, punctuate, set_lang
 
 
@@ -52,7 +52,7 @@ def collect_kpis(cfg: Config) -> dict:
         "TOK7_CRON": f"SELECT coalesce(sum(input_tokens),0) FROM {calls} WHERE source='cron' AND {W7}",
         "MSGS": "SELECT count(*) FROM messages",
         "SESS": f"SELECT count(*) FROM {said} WHERE {active()}",
-        "MEMCALLS": "SELECT count(*) FROM messages WHERE tool_name IN ('memory','fact_store','fact_feedback') AND timestamp >= strftime('%s','now','-30 days')",
+        "MEMCALLS": f"SELECT count(*) FROM {message_lines()} WHERE tool_name IN ('memory','fact_store','fact_feedback') AND timestamp >= strftime('%s','now','-30 days')",
     }
     out = {k: scalar(sql, default=None) for k, sql in q.items()}
     out["FACTS"] = facts_total(cfg)
@@ -67,8 +67,12 @@ def run_collectors(cfg: Config) -> None:
               "the build (the .env of Hermes is no longer read)", file=sys.stderr)
     env = child_environment(cfg.home, {"PYTHONPATH": str(Path(__file__).parent.parent), "HERMES_DASHBOARD_CACHE_DIR": str(cfg.cache)})
     jobs = []
-    if bills(cfg):
-        jobs.append(("anthropic_cost", [sys.executable, "-m", "hermes_dashboard.collectors.anthropic_cost"]))
+    bill = cfg.cache / "anthropic_cost.json"
+    if bills(cfg) and cfg.bill:             # root has the key and asks; without an answer the last bill stays
+        if said := cfg.bill():
+            atomic_write(bill, said, mode=0o600)
+    if bills(cfg) and not (cfg.bill and bill.is_file()):
+        jobs.append(("anthropic_cost", [sys.executable, "-c", START, "hermes_dashboard.collectors.anthropic_cost"]))
     for name, cmd in jobs:
         # A hung network call must not cost the whole build: the page renders
         # from the previous cache and stderr says why.
@@ -192,13 +196,16 @@ def config_map_html(cfg: Config, lang: str) -> str:
     """Config view: gen_config under the Hermes venv python (needs yaml + core), else last good cache."""
     py = cfg.venv_python
     html = ""
+    if whose.other_agent(cfg):          # nor the last good one: it lies where the agent could have written it
+        return (f'<section class="view" id="v-cfg"><div class="vh"><div class="kick">{_("Configuration")}</div><h1>{_("Config")}</h1>'
+                f'<p>{esc(whose.why_not())}</p></div></section>')
     if py and Path(py).is_file():
         env = child_environment(cfg.home, {"HERMES_DASHBOARD_LANG": lang,
                                            "PYTHONPATH": str(Path(__file__).parent.parent)})
         if cfg.path:
             env["HERMES_DASHBOARD_CONFIG"] = str(cfg.path)
         try:
-            r = subprocess.run([py, "-m", "hermes_dashboard.gen_config"], env=env, capture_output=True,
+            r = subprocess.run([py, "-c", START, "hermes_dashboard.gen_config"], env=env, capture_output=True,
                                text=True, timeout=120)
             if r.stderr:
                 sys.stderr.write(r.stderr)
@@ -269,42 +276,58 @@ def _warn_if_open_to_all(out_dir: Path) -> None:
 
 # ── main ──────────────────────────────────────────────────────────────
 
+# what the job of the build is known by; the names alone come last, for another job may only mention the folder
+BUILD_JOBS = ("hermes-agent-dashboard build", "hermes-dashboard build", "dashboard-gen", "hermes-agent-dashboard", "hermes-dashboard")
+
+
 def build_all(cfg: Config, only_lang: str | None = None, out_dir: Path | None = None) -> list[Path]:
     set_current(cfg)
     out_dir = out_dir or cfg.out_dir
+    if cfg.publish:                 # root has the folder and the lock
+        return _measured(cfg, only_lang, out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     # `with`, not manual __enter__/__exit__: a build that raises used to leave the
     # lock file behind and block every build for the next fifteen minutes.
     with _BuildLock(out_dir) as lock:
         if not lock.held:
             return []
+        return _measured(cfg, only_lang, out_dir)
+
+
+def _measured(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
+    """What was asked in this build holds until its end and no longer."""
+    cfg.building, cfg.memo = True, {}
+    try:
         return _build_pages(cfg, only_lang, out_dir)
+    finally:
+        cfg.building = cfg.lines = False
 
 
 def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
+    for line in whose.warnings(cfg):
+        print(f"[owner] {line}", file=sys.stderr)
     if not cfg.data:        # the plugin reads one settings file, and this one may set any variable, a key included
         load_budgets_env(cfg)   # HERMES_DASHBOARD_QUOTA_ALERT_PCT etc. reach the collectors without a wrapper
     _warn_primary_mismatch(cfg)
     _safe("collectors", lambda: run_collectors(cfg))
     _safe("quota-history", quota_history.record)
     _safe("usage-history", usage_history.record)
+    cfg.memo = {}               # from here on nothing is asked twice, and what was asked before the bills came in is forgotten
     k = _safe("kpis", lambda: collect_kpis(cfg), defaultdict(lambda: None))   # no number is a dash
     m = _safe("memory", lambda: memory_facts(cfg), MEMORY_UNKNOWN)
     change = _safe("history", lambda: history.update({
         "facts": k.get("FACTS"), "input7d": k.get("TOK7_IN"),
         "fallback7": k.get("FALLBACK7"), "sess7": k.get("SESS7"),
     }), {})
-    gw = _safe("gateway", sysinfo.gateway_state, "")
     channels = _safe("channels", gen_channels.collect, None, detail=False)
-    if gw in ("", "unknown") and isinstance(channels, list):
-        gw = "active"           # no systemd here to ask, but the gateway has stamped its file a moment ago
+    gw = gen_channels.gateway(_safe("gateway", sysinfo.gateway_state, ""), channels)
     sha, commit = ("—", "—") if cfg.data else _safe("git", sysinfo.git_head, ("—", "—"))
     _text, diskp = _safe("disk", sysinfo.disk, ("—", None))
     _text, ramp = _safe("ram", sysinfo.ram, ("—", None))
     gwcls, gwdot = sysinfo.gateway_look(gw)
     if gwcls != "ok":
         channels = ()           # killed a moment ago, it still calls them connected; and that it is down is said already
-    every = _safe("cron-freq", lambda: next(filter(None, map(sysinfo.cron_every_minutes, ("hermes-agent-dashboard", "hermes-dashboard", "dashboard-gen"))), 0), 0)
+    every = _safe("cron-freq", lambda: sysinfo.cron_every_minutes(*BUILD_JOBS) or 0, 0)
     skills = _safe("skills", gen_connectors.own_skills, [])
     # The memory map asks for its snapshot once per build (it is the same in
     # every language) and only when it is on: off, nothing is spawned.
@@ -316,7 +339,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
     else:
         mmap, mmap_err = (_safe("memory-map", lambda: gen_memory_map.load(cfg), (None, None), detail=False)
                           if mmap_on else (None, None))
-    if mmap_on and not cfg.data:        # the plugin closes its folder itself
+    if mmap_on and not cfg.data and not cfg.publish:        # the plugin closes its folder itself, and root looks after its own
         _warn_if_open_to_all(out_dir)
     # the tile counts memory_store.db; a map of another store would put two memories in one caption
     same_store = cfg.data or cfg.path_in_home(cfg.get("memory_map.store") or "memory_store.db") == holo_store(cfg)
@@ -354,7 +377,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
             "disk": _safe("disk", sysinfo.disk, ("—", None))[0], "diskp": diskp,
             "ram": _safe("ram", sysinfo.ram, ("—", None))[0], "ramp": ramp,
             "now": _safe("now", sysinfo.now_label, "—"),
-            "built": built,
+            "built": built, "every": every,
             "sync": "—" if cfg.data else _safe("sync", sysinfo.last_sync, "—"),
             "sync_at": _safe("sync-at", lambda: sysinfo.cron_hhmm("autosync"), ""),
             "sha": sha, "commit": commit,
@@ -419,7 +442,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
 
 def _atomic_write(target: Path, text: str) -> None:
     """Publish one page. See common.atomic_write for why the temp name is unique."""
-    atomic_write(target, text)
+    (current().publish or atomic_write)(target, text)
 
 
 class _BuildLock:
@@ -474,6 +497,19 @@ def _lock_file(file) -> bool:
     return True
 
 
+def _make(cfg: Config, lang: str | None, out_dir: Path) -> list[Path]:
+    """All of it that looks at the agent: its config.yaml tells the time zone already."""
+    if not cfg.data:
+        set_current(cfg)
+        fill_zone(cfg)
+    for e in cfg.validate():
+        sys.stderr.write(f"dashboard.json: {e}\n")
+    if lost_zone(cfg):
+        sys.stderr.write(f"timezone: no zone {lost_zone(cfg)!r} on this machine (a slip in the name, or Windows without the tzdata package); "
+                         f"days and hours are counted by {cfg.get('timezone.label')}\n")
+    return build_all(cfg, lang, out_dir)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="hermes-agent-dashboard build")
     ap.add_argument("--config")
@@ -488,19 +524,23 @@ def main(argv=None) -> int:
             cfg.defaults = json.load(sys.stdin)
         except ValueError:
             sys.stderr.write("the defaults of Hermes are not known\n")
-    if not a.embedded:
-        set_current(cfg)
-        fill_zone(cfg)
-    for e in cfg.validate():
-        sys.stderr.write(f"dashboard.json: {e}\n")
-    if lost_zone(cfg):
-        sys.stderr.write(f"timezone: no zone {lost_zone(cfg)!r} on this machine (a slip in the name, or Windows without the tzdata package); "
-                         f"days and hours are counted by {cfg.get('timezone.label')}\n")
-    files = build_all(cfg, a.lang, Path(a.out).expanduser() if a.out else None)
+    out_dir, files = Path(a.out).expanduser() if a.out else cfg.out_dir, None
+    if agent := whose.agent_of(cfg):        # before anything of the agent is read
+        from . import unroot                # not in the plugin, where there is never such an agent
+        puts = "" if whose.can_change(out_dir, agent) else f", root only puts them into {out_dir}"
+        for line in (f"Hermes runs as {agent.name}: the pages are made with the rights of that user{puts}", *whose.exposed(cfg)):
+            sys.stderr.write(f"[owner] {line}\n")
+        try:
+            files = unroot.build(cfg, a.lang, out_dir, agent, _make)
+        except unroot.Impossible as e:
+            sys.stderr.write(f"[owner] the pages are made by root as before v0.22, who reads and writes in the folder of the agent: {e}\n")
+    if files is None:
+        files = _make(cfg, a.lang, out_dir)
     if a.embedded and not files:
         return 1                # the plugin tells its reader why there is no new page
     for f in files:
-        sys.stderr.write(f"wrote {f} ({f.stat().st_size} bytes)\n")
+        size = "" if agent else f" ({f.stat().st_size} bytes)"       # root does not look at what the agent may have put there since
+        sys.stderr.write(f"wrote {f}{size}\n")
     return 0
 
 

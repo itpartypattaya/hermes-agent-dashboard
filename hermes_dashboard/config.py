@@ -16,6 +16,7 @@ import json
 import math
 import os
 import re
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -183,6 +184,16 @@ def _deep_merge(base: dict, over: dict) -> dict:
     return out
 
 
+# What budgets.env may hold where its writer is not trusted with more: numbers on the settings page, and in a file of
+# another user only those the engine reads itself. Anything else can name a program or a file for one.
+NUMBER_RE = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+OWN_BUDGETS = ("CODEX_WEEKLY_INPUT_BUDGET", "CODEX_SUB_USD_MO", "HERMES_DASHBOARD_QUOTA_ALERT_PCT")
+
+# `python -m` looks for modules in the current folder first, which may be that of the agent. This starts a module without
+# it and leaves the folder as it is, for relative paths: [python, "-c", START, module, arguments…]. Also in bin/.
+START = ("import sys; sys.path[:1] == [''] and sys.path.pop(0); import runpy; sys.argv.pop(0); "
+         "runpy.run_module(sys.argv[0], run_name='__main__', alter_sys=True)")
+
 _ENV_LINE_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
 # A language code is a filename component, a JS object key and a cookie value;
 # one definition of what it may contain, shared by everything that parses one.
@@ -201,6 +212,10 @@ _SECRET_ENV_RE = re.compile(
 # Read from the environment by our own collectors — must survive the strip.
 ADMIN_KEYS = ("HERMES_DASHBOARD_ANTHROPIC_ADMIN_KEY", "ANTHROPIC_ADMIN_KEY")
 _CHILD_ENV_KEEP = ADMIN_KEYS
+
+
+def has_admin_key(cfg: "Config") -> bool:
+    return cfg.bill is not None or any(os.environ.get(k) for k in ADMIN_KEYS)
 
 
 def child_environment(home: Path, extra: dict | None = None, credentials: bool = True) -> dict:
@@ -238,8 +253,10 @@ def load_budgets_env(cfg: "Config") -> dict[str, str]:
     `source`s the file first behaves exactly as before. Missing file → {}.
     Values are trimmed of a trailing `# comment` and surrounding quotes.
     """
+    from .whose import changeable                   # it needs this module
     p = cfg.path_in_home(cfg.get("paths.budgets_env", "dashboard/budgets.env"))
     loaded: dict[str, str] = {}
+    own_only = changeable(p)            # whoever the rest belongs to: a variable can name a program: LD_PRELOAD
     try:
         text = p.read_text(encoding="utf-8")
     except OSError:
@@ -249,6 +266,9 @@ def load_budgets_env(cfg: "Config") -> dict[str, str]:
         if not m:
             continue
         val = m.group(2).partition("#")[0].strip().strip("'\"")
+        if own_only and not (m.group(1) in OWN_BUDGETS and NUMBER_RE.fullmatch(val)):
+            sys.stderr.write(f"budgets.env: {m.group(1)} is left out: another user can change this file, and only the numbers of the dashboard are taken from it\n")
+            continue
         loaded[m.group(1)] = val
         os.environ.setdefault(m.group(1), val)
     return loaded
@@ -267,6 +287,13 @@ class Config:
         self.nonce = ""                     # and the word its scripts carry
         self.defaults: dict | None = None   # and what Hermes does when config.yaml says nothing, see build.main()
         self.memo: dict = {}                # see common.recall()
+        self.building = False               # a build answers a question once, though the agent goes on writing
+        # Four things root does for a build that has given up its rights, see unroot.py; None = there is no such root
+        self.publish = None                 # (target, page): puts a page into out_dir
+        self.bill = None                    # (): the bill, b"" = no answer. The key is not here
+        self.ask_root = None                # (*args): the answer of the command in paths.hermes_cli
+        self.crontab: str | None = None     # `crontab -l` of root
+        self.lines = False                  # usage_history has copied the lines of the messages in this build, see common.message_lines()
         providers = self.raw["providers"]
         for key in ("paid", "prices", "free"):
             given = providers[key]
@@ -275,6 +302,16 @@ class Config:
                 self.not_lists.append(f"providers.{key} must be a list of objects: [{{\"id\": \"…\"}}]")
         home = os.environ.get("HERMES_HOME") or self.raw["paths"]["hermes_home"]
         self.home = Path(os.path.expanduser(home))
+
+    def expand_home(self) -> None:
+        """"~" in the settings is the home of the one who builds, also when somebody else goes on with the work."""
+        def walk(node):
+            if isinstance(node, dict):
+                return {k: walk(v) for k, v in node.items()}
+            if isinstance(node, list):
+                return [walk(v) for v in node]
+            return os.path.expanduser(node) if isinstance(node, str) and node.startswith("~/") else node
+        self.raw = walk(self.raw)
 
     def _sections(self, data: dict, known: dict, at: str = "") -> dict:
         """`data` without the sections that are no objects. A zone may be just its name, see common.stated_zone()."""

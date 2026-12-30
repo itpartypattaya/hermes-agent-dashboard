@@ -23,6 +23,7 @@ from pathlib import Path
 from .common import USAGE_FILE as FILE
 from .common import active, bills, cache_dir, chain_steps, db_path, home, read_json, read_text_safe
 from .config import current
+from .whose import other_agent
 
 SESSION = ("id", "source", "model", "started_at", "message_count", "tool_call_count", "input_tokens", "output_tokens", "cache_read_tokens",
            "reasoning_tokens", "api_call_count", "billing_provider", "billing_base_url", "estimated_cost_usd", "actual_cost_usd", "cost_status",
@@ -37,6 +38,11 @@ TABLES = (f"CREATE TABLE IF NOT EXISTS kept_sessions({', '.join(SESSION)}, PRIMA
           "CREATE TABLE IF NOT EXISTS kept_reserves(provider, host, model, name, billing, since, until)",
           "CREATE TABLE IF NOT EXISTS kept_meta(key PRIMARY KEY, value)",
           "CREATE TABLE IF NOT EXISTS kept_bills(bill, date, usd, PRIMARY KEY(bill, date))")
+# Not history but a shortcut, see common.message_lines(): what state.db no longer has goes from here too
+LINE = ("id", "session_id", "role", "tool_name", "timestamp")
+LINES = ("CREATE TABLE IF NOT EXISTS kept_lines(id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, tool_name TEXT, timestamp REAL, answer INT)",
+         "CREATE INDEX IF NOT EXISTS kept_lines_at ON kept_lines(timestamp)", "CREATE INDEX IF NOT EXISTS kept_lines_chat ON kept_lines(session_id)")
+SETTLED_S = 3 * 86400           # Hermes finishes a line it has written, the reason an answer ended or whether it is shown; an older one it leaves
 # The time is the key: Hermes copies an answer with its time when it shortens a chat or branches it, and the copy is the same answer
 ANSWERS = "CREATE TABLE IF NOT EXISTS kept_answers(at REAL PRIMARY KEY) WITHOUT ROWID"
 
@@ -45,22 +51,38 @@ def record() -> None:
     """One transaction: a build that is killed leaves the history as it was. What has not changed is not written."""
     if not db_path().is_file():
         return
+    current().lines = False
     path, chain = cache_dir() / FILE, _seen_chains()
     path.parent.mkdir(parents=True, exist_ok=True)
     _put_aside_if_damaged(path)
-    os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))            # it names the chats
-    os.chmod(path, 0o600)                                               # also a file that was there with other rights
+    # A link is the business of who made it, unless that is the agent of another user: it could lead anywhere. One that is put
+    # there in the next moment is still followed by SQLite.
+    fd = os.open(path, os.O_CREAT | os.O_WRONLY | (os.O_NOFOLLOW if other_agent(current()) else 0), 0o600)      # it names the chats
+    try:
+        os.chmod(fd if hasattr(os, "fchmod") else path, 0o600)          # also a file that was there with other rights
+    finally:
+        os.close(fd)
     with contextlib.closing(sqlite3.connect(path.absolute().as_uri(), uri=True, isolation_level=None)) as db:
         db.execute("ATTACH ? AS agent", (db_path().absolute().as_uri() + "?mode=ro",))
         db.execute("BEGIN IMMEDIATE")
-        for table in TABLES:
-            db.execute(table)
-        _copy(db, "sessions", "kept_sessions", SESSION, _booked(db))
-        if _columns(db, "session_model_usage"):
-            _copy(db, "session_model_usage", "kept_usage", USAGE, "1", USAGE_KEY)
-        _tools(db)
-        _chain(db, chain)
-        db.execute("COMMIT")
+        try:
+            db.execute("SAVEPOINT shortcut")
+            try:
+                current().lines = _lines(db)
+            except sqlite3.Error as e:          # everything below then reads state.db itself, only slower
+                db.execute("ROLLBACK TO shortcut")
+                print(f"[usage-history] the messages are read without the shortcut: {type(e).__name__}: {e}", file=sys.stderr)
+            for table in TABLES:
+                db.execute(table)
+            _copy(db, "sessions", "kept_sessions", SESSION, _booked(db))
+            if _columns(db, "session_model_usage"):
+                _copy(db, "session_model_usage", "kept_usage", USAGE, "1", USAGE_KEY)
+            _tools(db)
+            _chain(db, chain)
+            db.execute("COMMIT")
+        except Exception:
+            current().lines = False             # it has not been written either
+            raise
         try:                        # on its own, like the bills below: the money must not depend on it
             db.execute("BEGIN IMMEDIATE")
             _answers(db)
@@ -123,29 +145,55 @@ def _copy(db, table: str, to: str, columns: tuple, where: str, key: tuple = ()) 
                    f"AND ({names}) NOT IN (SELECT {keys} FROM agent.{table})")
 
 
+def _lines(db) -> bool:
+    """Brings the copy up to date; False = this state.db has other columns. Which messages are new, moved or gone the index of the
+    chats (session_id, timestamp) tells without touching a text, and only the new ones are read."""
+    if not set(LINE) <= _columns(db, "messages"):
+        return False
+    for sql in LINES:
+        db.execute(sql)
+    db.execute("CREATE TEMP TABLE there AS SELECT id, session_id, timestamp FROM agent.messages")
+    db.execute("DELETE FROM main.kept_lines WHERE id NOT IN (SELECT id FROM temp.there)")
+    db.execute("CREATE TEMP TABLE fresh AS SELECT id FROM (SELECT * FROM temp.there EXCEPT "
+               "SELECT id, session_id, timestamp FROM main.kept_lines WHERE timestamp < ?)", (time.time() - SETTLED_S,))
+    db.execute(f"INSERT OR REPLACE INTO main.kept_lines SELECT {', '.join(LINE)}, coalesce({_answer(db, 'agent')}, 0) FROM agent.messages "
+               "WHERE id IN (SELECT id FROM temp.fresh) EXCEPT SELECT * FROM main.kept_lines WHERE id IN (SELECT id FROM temp.fresh)")
+    return True
+
+
 def _tools(db) -> None:
     if not {"session_id", "tool_name", "timestamp"} <= _columns(db, "messages"):
         return
     # the day is UTC on purpose: with the zone of the owner another zone in the settings would count the calls twice
     db.execute("INSERT OR REPLACE INTO main.kept_tools SELECT session_id, tool_name, date(timestamp, 'unixepoch') day, count(*), min(timestamp) "
-               "FROM agent.messages WHERE coalesce(tool_name, '') <> '' AND session_id IS NOT NULL AND timestamp IS NOT NULL "
+               f"FROM {'main.kept_lines' if current().lines else 'agent.messages'} WHERE coalesce(tool_name, '') <> '' "
+               "AND session_id IS NOT NULL AND timestamp IS NOT NULL "
                "GROUP BY session_id, tool_name, day EXCEPT SELECT * FROM main.kept_tools")
 
 
-def answers(db, schema: str) -> str:
-    """SQL for the times at which a model answered, "" where the journal does not have them. Hermes also writes down as the agent's
+def _answer(db, schema: str) -> str:
+    """The condition for a message in which a model answered, "0" where the journal does not tell. Hermes also writes down as the agent's
     what it has sent into a chat itself (gateway/mirror.py), with nothing of a model on it, and a hidden mark where an answer was
     stopped. In a journal without the reason an answer ended nothing tells these apart, and all are taken."""
     there = {r[1] for r in db.execute(f"PRAGMA {schema}.table_info(messages)")}
     if not {"role", "timestamp"} <= there:
-        return ""
+        return "0"
     where = f"role = 'assistant' AND typeof(timestamp) IN ('real', 'integer') AND timestamp BETWEEN 1 AND {time.time()}"
     if "finish_reason" in there:
         signs = [f"coalesce({c}, '') NOT IN ('', '[]')" for c in ("finish_reason", "tool_calls", "reasoning") if c in there]
         where += f" AND ({' OR '.join(signs)})"
     if "display_kind" in there:
         where += " AND coalesce(display_kind, '') <> 'hidden'"
-    return f"SELECT DISTINCT timestamp at FROM {schema}.messages WHERE {where}"
+    return where
+
+
+def answers(db, schema: str) -> str:
+    """SQL for the times at which a model answered, "" where the journal does not have them. `schema`: what state.db is
+    called on this connection, "agent" in record() and "main" elsewhere."""
+    if current().lines:
+        return f"SELECT DISTINCT timestamp at FROM {'main' if schema == 'agent' else 'kept'}.kept_lines WHERE answer"
+    found = _answer(db, schema)
+    return "" if found == "0" else f"SELECT DISTINCT timestamp at FROM {schema}.messages WHERE {found}"
 
 
 def _answers(db) -> None:

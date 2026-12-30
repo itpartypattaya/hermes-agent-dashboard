@@ -31,7 +31,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .config import ADMIN_KEYS, Config, current
+from .config import Config, current, has_admin_key
 from .i18n import _, lang, number
 
 
@@ -68,18 +68,22 @@ def atomic_write(target: Path, data, mode: int = 0o644) -> None:
     refuses to replace a file while a reader holds it; POSIX does not care.
     """
     binary = isinstance(data, (bytes, bytearray))
+    by_name = not hasattr(os, "fchmod")         # Windows
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=str(target.parent), prefix="." + target.name + ".",
                                     suffix=".tmp")
     tmp = Path(tmp_name)
     try:
+        if not by_name:
+            os.fchmod(fd, mode)     # by the open file: whoever owns the folder can put a link in the place of the name
         if binary:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(data)
         else:
             with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
                 fh.write(data)
-        os.chmod(tmp, mode)
+        if by_name:
+            os.chmod(tmp, mode)
         for attempt in range(10):
             try:
                 tmp.replace(target)
@@ -231,10 +235,10 @@ def _stamp() -> tuple:
 
 
 def recall(key: tuple, work, cfg: Config | None = None):
-    """`work()`, kept under `key` while the agent's files stay as they are. Every card of every language asks who the
-    main model is and what it used, and on a large state.db each answer is a scan of the whole usage."""
+    """`work()`, kept under `key` while the agent's files stay as they are, and in a build until its end: an agent at work writes every
+    few seconds, and the same scan of a large state.db would be done anew for every card of every language, each with other numbers."""
     cfg = cfg or current()
-    now = (_stamp(), _bill_file(cfg))
+    now = cfg.memo["stamp"] if cfg.building and cfg.memo else (_stamp(), _bill_file(cfg))
     if cfg.memo.get("stamp") != now:
         cfg.memo = {"stamp": now}
     if key not in cfg.memo:
@@ -505,7 +509,7 @@ def _bill_file(cfg: Config) -> str:
     """Where the only collector of bills (Anthropic) writes, when it has something to collect from: a key, an uploaded
     export, or the file itself."""
     bill, elsewhere = cfg.cache / "anthropic_cost.json", os.environ.get("HERMES_DASHBOARD_ANTHROPIC_COST_CSV") or ""
-    return str(bill) if (bill.is_file() or any(cfg.cache.glob("*cost*.csv")) or any(map(os.environ.get, ADMIN_KEYS))
+    return str(bill) if (bill.is_file() or any(cfg.cache.glob("*cost*.csv")) or has_admin_key(cfg)
                          or os.path.isfile(elsewhere)) else ""
 
 
@@ -606,7 +610,7 @@ def reserves(cfg: Config | None = None) -> tuple[list, list]:
     """(paid, free): the entries of dashboard.json, or else the fallback chain of config.yaml in the same shape.
 
     An entry made from config.yaml has "billing" (usage, subscription, free or local) and stands for every
-    model of its provider; "steps" are the entries of config.yaml it is made of, {"rank", "model", "label"}, each a
+    model of its provider; "steps" are the entries of config.yaml it is made of, {"rank", "model", "label", "url"}, each a
     reserve of its own on the page; "models" narrows it where the provider serves the main model or another entry too,
     "host" where that other one is a different endpoint of one's own: the records call them all "custom".
     """
@@ -622,7 +626,7 @@ def reserves(cfg: Config | None = None) -> tuple[list, list]:
                                                  **({k: price[k] for k in ("in_per_m", "out_per_m")} if price and billing == "usage" else {})})
         if model not in [step["model"] for step in e["steps"]]:
             steps += 1
-            e["steps"].append({"rank": steps, "model": model})
+            e["steps"].append({"rank": steps, "model": model, "url": step["url"]})
     routes = [(main, main_host)] + [key[:2] for key in entries]
     for (pid, host, _billing), e in entries.items():
         e["provider"] = provider_name(e.pop("name"), e.pop("url"))
@@ -853,11 +857,14 @@ def connect_ro():
     db.row_factory = sqlite3.Row
     db.create_function("own_server", 1, own_server)
     kept = cache_dir() / USAGE_FILE
-    if kept.is_file():
+    if not kept.is_file():
+        current().lines = False
+    else:
         try:
             db.execute("ATTACH ? AS kept", (kept.absolute().as_uri() + "?mode=ro",))
             db.execute("SELECT 1 FROM kept.sqlite_master").fetchone()
         except sqlite3.Error:           # damaged: the page shows what Hermes has, and record() says in the log what is wrong
+            current().lines = False
             with contextlib.suppress(sqlite3.Error):
                 db.execute("DETACH kept")
     return db
@@ -868,6 +875,13 @@ def kept_columns(db, table: str) -> set:
     if "kept" not in {r[1] for r in db.execute("PRAGMA database_list")}:
         return set()
     return {r[1] for r in db.execute(f"PRAGMA kept.table_info({table})")}
+
+
+def message_lines() -> str:
+    """The table to ask who wrote a message, when and with which tool: id, session_id, role, tool_name, timestamp. In state.db these
+    stand behind the text, and SQLite walks through all of it to reach them: gigabytes, for every question. usage_history copies them
+    at the beginning of a build; without the copy, state.db is asked. The text itself: `FROM messages WHERE id IN (SELECT id FROM …)`."""
+    return "kept.kept_lines" if current().lines else "messages"
 
 
 def kept_rows(table: str, sql: str) -> list:

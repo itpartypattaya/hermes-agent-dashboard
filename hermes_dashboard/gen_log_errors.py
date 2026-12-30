@@ -14,9 +14,9 @@ from datetime import time as clock
 from .common import esc, home, log_records, tz
 from .gen_connectors import CHANNELS, LEFT_CHANNELS, channel_name
 from .i18n import _, date_fmt, pl
+from .provider_log import FILES
 from .strip import day_strip
 
-FILES = ("errors.log.2", "errors.log.1", "errors.log")       # hermes_logging.py keeps no more
 WINDOW_DAYS = 14            # as in the card of the tools above it
 # After COMPONENT_PREFIXES in hermes_logging.py, by the first word of a module only; the libraries are the ones the channels and the models talk through.
 PARTS = (("telegram", ("telegram", "telethon")), ("discord", ("discord",)), ("slack", ("slack_bolt", "slack_sdk")),

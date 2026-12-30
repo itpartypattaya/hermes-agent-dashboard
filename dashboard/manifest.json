@@ -1,7 +1,7 @@
 {
   "name": "hermes-agent-dashboard",
   "label": "Dashboard",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "api": "plugin_api.py",
   "tab": {"hidden": true}
 }
