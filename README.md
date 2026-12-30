@@ -420,18 +420,28 @@ demo by `python tools/make_screenshots.py` (needs `playwright`, `pillow`, `pyyam
 the memory plugin, `git`. The agent can write there. Built by root, or by any other user than its own, whatever it puts there would run with
 the rights of that user.
 
-So a build that finds the agent to be somebody else's starts nothing from there and says so in the log (`[owner] …`). It still has
+**Root gives its rights up.** A build by root that finds the agent to be somebody else's splits in two. One part becomes the user of the agent and does everything that
+touches its folder; it cannot become root again. The other stays root and only puts the finished pages into `paths.out_dir`, asks Anthropic for the bill (the
+programs of the agent do not see the key), runs the command named in `paths.hermes_cli`, and reads its crontab. For this:
+
+* the dashboard and the Python that runs it lie where everybody can read and only root can write, `/opt` for example, not in `/root`;
+* `paths.out_dir` lies outside the folder of the agent, or belongs to the agent (the rights of a group are not enough). If the agent can change the way there but not write, the build ends with an error.
+
+The part without rights began as a copy of root, and its memory still holds what root had in its environment. The system lets nobody look into it from outside, but a hole in
+Python or SQLite itself could; so keep other secrets out of the environment and the crontab of that build.
+
+Where the agent cannot read the dashboard or its Python, and for any builder who is neither root nor the user of the agent, the build works with its own rights, starts nothing from the folder of the agent and says so in the log (`[owner] …`). It has
 the numbers of `state.db`, but no Config, no memory map, no new reading of the quota and the keys, no git; the capability map needs a YAML library in the Python
 that builds. From a `budgets.env` that user can change it takes only the numbers of `budgets.example.env`. It goes by the owners of the files and, for root, by the rights of
 the group and of others; rights given by an ACL are not looked at. An agent that runs as root itself, in a container too, looks like one of root: nothing warns you there.
 
-This closes the programs, not everything: a build by root still reads and writes in a folder where the agent can put a link in the place of a file.
-Nor can it protect itself when the dashboard or its `dashboard.json` lies there too.
+That second way closes the programs, not everything: such a build still reads and writes in a folder where the agent can put a link in the place of a file.
+And neither way protects a dashboard that lies in the folder of the agent itself, or whose `dashboard.json` does. The settings page does not start as root for an agent of another user.
 
 * **Hermes in Docker, cron on the host.** As a user of your own, not root, start the container with `-e HERMES_UID=$(id -u) -e HERMES_GID=$(id -g)`: its files are then
   yours, and your own crontab builds the pages.
-* **If it has to be another user**, keep the dashboard and `dashboard.json` in a folder only that user can write to, and name in `paths.hermes_cli`
-  a script of that user, with its whole path. The script changes to the user of the agent itself, for example:
+* **If it has to be root**, keep the dashboard and `dashboard.json` in a folder only root can write to and everybody can read. When Hermes runs in Docker, name in `paths.hermes_cli`
+  a script of root, with its whole path, for the quota and the keys. The script changes to the user of the agent itself, for example:
 
   ```sh
   #!/bin/sh

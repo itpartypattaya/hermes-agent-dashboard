@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NOT_IN_PLUGIN = {"gen_config.py", "settings.py", "settings_schema.py", "codex_quota.py", "memory_export.py"}
+NOT_IN_PLUGIN = {"gen_config.py", "settings.py", "settings_schema.py", "codex_quota.py", "memory_export.py", "unroot.py"}
 ENGINE = ("hermes_dashboard/**/*.py", "hermes_dashboard/locales/*.json", "assets/*")
 
 

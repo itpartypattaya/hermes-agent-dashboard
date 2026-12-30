@@ -214,6 +214,10 @@ ADMIN_KEYS = ("HERMES_DASHBOARD_ANTHROPIC_ADMIN_KEY", "ANTHROPIC_ADMIN_KEY")
 _CHILD_ENV_KEEP = ADMIN_KEYS
 
 
+def has_admin_key(cfg: "Config") -> bool:
+    return cfg.bill is not None or any(os.environ.get(k) for k in ADMIN_KEYS)
+
+
 def child_environment(home: Path, extra: dict | None = None, credentials: bool = True) -> dict:
     """Environment for a process the dashboard spawns, minus other people's secrets.
 
@@ -284,6 +288,11 @@ class Config:
         self.defaults: dict | None = None   # and what Hermes does when config.yaml says nothing, see build.main()
         self.memo: dict = {}                # see common.recall()
         self.building = False               # a build answers a question once, though the agent goes on writing
+        # Four things root does for a build that has given up its rights, see unroot.py; None = there is no such root
+        self.publish = None                 # (target, page): puts a page into out_dir
+        self.bill = None                    # (): the bill, b"" = no answer. The key is not here
+        self.ask_root = None                # (*args): the answer of the command in paths.hermes_cli
+        self.crontab: str | None = None     # `crontab -l` of root
         self.lines = False                  # usage_history has copied the lines of the messages in this build, see common.message_lines()
         providers = self.raw["providers"]
         for key in ("paid", "prices", "free"):
@@ -293,6 +302,16 @@ class Config:
                 self.not_lists.append(f"providers.{key} must be a list of objects: [{{\"id\": \"…\"}}]")
         home = os.environ.get("HERMES_HOME") or self.raw["paths"]["hermes_home"]
         self.home = Path(os.path.expanduser(home))
+
+    def expand_home(self) -> None:
+        """"~" in the settings is the home of the one who builds, also when somebody else goes on with the work."""
+        def walk(node):
+            if isinstance(node, dict):
+                return {k: walk(v) for k, v in node.items()}
+            if isinstance(node, list):
+                return [walk(v) for v in node]
+            return os.path.expanduser(node) if isinstance(node, str) and node.startswith("~/") else node
+        self.raw = walk(self.raw)
 
     def _sections(self, data: dict, known: dict, at: str = "") -> dict:
         """`data` without the sections that are no objects. A zone may be just its name, see common.stated_zone()."""

@@ -38,6 +38,7 @@ else may import them without a check.
 - `provider_status.py`, `gen_memory_map.py`: the only questions to the command `hermes`.
 - The defaults of Hermes, for the Config page inside it: `plugin_api.py` reads `DEFAULT_CONFIG` of `hermes_cli.config`, a module Hermes publishes for plugins, and
   hands it to the build on the standard input (`--defaults`, `cfg.defaults`). The build itself imports nothing of the core.
+- `unroot.py`: a build by root that gives its rights away; not in the plugin.
 - `whose.py`: whether the agent belongs to the user who builds.
 - `setting_notes.py`: what a setting of Hermes does, in one sentence, for the same page. Written here and checked against the code of Hermes; the contract
   test finds a setting that was renamed or dropped, not one whose meaning has changed.
@@ -56,6 +57,11 @@ else may import them without a check.
 8. **Nothing of another user is started.** The agent writes into its home, so whatever a build starts from there, or gives that home to, asks `other_agent()` in
    `whose.py` first; `git` goes through `sysinfo.git()`,
    except in `gen_config.py`, which is not started at all then. A module is started with `START` of `config.py`: `python -m` looks in the current folder first (the plugin uses it with `cwd=ROOT`).
+9. **Root stays out of the home of another user's agent.** Before the fork root looks there for two things only: whose the files are (`whose.agent_of()`) and, unless told
+   another place, `dashboard.json`. Then `unroot.py` forks, the child becomes that user and runs `_make()`, and root does four small jobs for it; one of them opens a file it
+   left itself in the cache, and looks at what it has opened. A new thing only root can do is a new branch in `_serve()`, which checks every word of the child, and a field of
+   `Config` that is `None` elsewhere. The way of v0.21.2, by root alone, is taken only on the first word of the child, before it has seen anything of the agent: no
+   state of the agent's files may lead there. The memory of the child is a copy of that of root, so it must not start another program before `become()`.
 
 ## To add a card
 

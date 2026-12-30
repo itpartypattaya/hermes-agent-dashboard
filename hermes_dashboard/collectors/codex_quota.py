@@ -21,7 +21,7 @@ from pathlib import Path
 if not __package__:                             # started by file path: the engine is two folders up
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from hermes_dashboard import provider_status
+from hermes_dashboard import provider_status, unroot, whose
 from hermes_dashboard.common import fill_zone
 from hermes_dashboard.config import Config, load_config, set_current
 
@@ -42,6 +42,12 @@ def _snapshot() -> dict | None:
     except SystemExit as e:                     # an alert must not die of a typo in dashboard.json
         _say(str(e))
         cfg = Config({})
+    if agent := whose.agent_of(cfg):            # root asks the command the owner named, and goes on as the user of the agent
+        cfg.expand_home()
+        if cli := provider_status.command(cfg):
+            answer = provider_status._ask(cfg, cli, "usage", "--provider", PROVIDER, "--json")
+            cfg.ask_root = lambda *args: answer
+        unroot.become(agent)
     set_current(cfg)
     fill_zone(cfg)
     cli = provider_status.command(cfg)

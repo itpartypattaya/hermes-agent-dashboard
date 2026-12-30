@@ -28,7 +28,7 @@ from .common import (active, atomic_write, bills, deliberate_paid, esc, fallback
 from .gen_banner import chain_card, fallback_words
 from .gen_memory import (MEMORY_UNKNOWN, facts_tile, facts_total, holo_store, _memory_dict, facts_caption, memory_facts, pct_txt, s,  # noqa: F401
                          view_memory)
-from .config import START, Config, child_environment, load_budgets_env, load_config, set_current
+from .config import START, Config, child_environment, current, load_budgets_env, load_config, set_current
 from .i18n import _, punctuate, set_lang
 
 
@@ -67,7 +67,11 @@ def run_collectors(cfg: Config) -> None:
               "the build (the .env of Hermes is no longer read)", file=sys.stderr)
     env = child_environment(cfg.home, {"PYTHONPATH": str(Path(__file__).parent.parent), "HERMES_DASHBOARD_CACHE_DIR": str(cfg.cache)})
     jobs = []
-    if bills(cfg):
+    bill = cfg.cache / "anthropic_cost.json"
+    if bills(cfg) and cfg.bill:             # root has the key and asks; without an answer the last bill stays
+        if said := cfg.bill():
+            atomic_write(bill, said, mode=0o600)
+    if bills(cfg) and not (cfg.bill and bill.is_file()):
         jobs.append(("anthropic_cost", [sys.executable, "-c", START, "hermes_dashboard.collectors.anthropic_cost"]))
     for name, cmd in jobs:
         # A hung network call must not cost the whole build: the page renders
@@ -279,17 +283,24 @@ BUILD_JOBS = ("hermes-agent-dashboard build", "hermes-dashboard build", "dashboa
 def build_all(cfg: Config, only_lang: str | None = None, out_dir: Path | None = None) -> list[Path]:
     set_current(cfg)
     out_dir = out_dir or cfg.out_dir
+    if cfg.publish:                 # root has the folder and the lock
+        return _measured(cfg, only_lang, out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     # `with`, not manual __enter__/__exit__: a build that raises used to leave the
     # lock file behind and block every build for the next fifteen minutes.
     with _BuildLock(out_dir) as lock:
         if not lock.held:
             return []
-        cfg.building, cfg.memo = True, {}
-        try:
-            return _build_pages(cfg, only_lang, out_dir)
-        finally:
-            cfg.building = cfg.lines = False
+        return _measured(cfg, only_lang, out_dir)
+
+
+def _measured(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
+    """What was asked in this build holds until its end and no longer."""
+    cfg.building, cfg.memo = True, {}
+    try:
+        return _build_pages(cfg, only_lang, out_dir)
+    finally:
+        cfg.building = cfg.lines = False
 
 
 def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
@@ -328,7 +339,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
     else:
         mmap, mmap_err = (_safe("memory-map", lambda: gen_memory_map.load(cfg), (None, None), detail=False)
                           if mmap_on else (None, None))
-    if mmap_on and not cfg.data:        # the plugin closes its folder itself
+    if mmap_on and not cfg.data and not cfg.publish:        # the plugin closes its folder itself, and root looks after its own
         _warn_if_open_to_all(out_dir)
     # the tile counts memory_store.db; a map of another store would put two memories in one caption
     same_store = cfg.data or cfg.path_in_home(cfg.get("memory_map.store") or "memory_store.db") == holo_store(cfg)
@@ -431,7 +442,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
 
 def _atomic_write(target: Path, text: str) -> None:
     """Publish one page. See common.atomic_write for why the temp name is unique."""
-    atomic_write(target, text)
+    (current().publish or atomic_write)(target, text)
 
 
 class _BuildLock:
@@ -486,6 +497,19 @@ def _lock_file(file) -> bool:
     return True
 
 
+def _make(cfg: Config, lang: str | None, out_dir: Path) -> list[Path]:
+    """All of it that looks at the agent: its config.yaml tells the time zone already."""
+    if not cfg.data:
+        set_current(cfg)
+        fill_zone(cfg)
+    for e in cfg.validate():
+        sys.stderr.write(f"dashboard.json: {e}\n")
+    if lost_zone(cfg):
+        sys.stderr.write(f"timezone: no zone {lost_zone(cfg)!r} on this machine (a slip in the name, or Windows without the tzdata package); "
+                         f"days and hours are counted by {cfg.get('timezone.label')}\n")
+    return build_all(cfg, lang, out_dir)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="hermes-agent-dashboard build")
     ap.add_argument("--config")
@@ -500,19 +524,23 @@ def main(argv=None) -> int:
             cfg.defaults = json.load(sys.stdin)
         except ValueError:
             sys.stderr.write("the defaults of Hermes are not known\n")
-    if not a.embedded:
-        set_current(cfg)
-        fill_zone(cfg)
-    for e in cfg.validate():
-        sys.stderr.write(f"dashboard.json: {e}\n")
-    if lost_zone(cfg):
-        sys.stderr.write(f"timezone: no zone {lost_zone(cfg)!r} on this machine (a slip in the name, or Windows without the tzdata package); "
-                         f"days and hours are counted by {cfg.get('timezone.label')}\n")
-    files = build_all(cfg, a.lang, Path(a.out).expanduser() if a.out else None)
+    out_dir, files = Path(a.out).expanduser() if a.out else cfg.out_dir, None
+    if agent := whose.agent_of(cfg):        # before anything of the agent is read
+        from . import unroot                # not in the plugin, where there is never such an agent
+        puts = "" if whose.can_change(out_dir, agent) else f", root only puts them into {out_dir}"
+        for line in (f"Hermes runs as {agent.name}: the pages are made with the rights of that user{puts}", *whose.exposed(cfg)):
+            sys.stderr.write(f"[owner] {line}\n")
+        try:
+            files = unroot.build(cfg, a.lang, out_dir, agent, _make)
+        except unroot.Impossible as e:
+            sys.stderr.write(f"[owner] the pages are made by root as before v0.22, who reads and writes in the folder of the agent: {e}\n")
+    if files is None:
+        files = _make(cfg, a.lang, out_dir)
     if a.embedded and not files:
         return 1                # the plugin tells its reader why there is no new page
     for f in files:
-        sys.stderr.write(f"wrote {f} ({f.stat().st_size} bytes)\n")
+        size = "" if agent else f" ({f.stat().st_size} bytes)"       # root does not look at what the agent may have put there since
+        sys.stderr.write(f"wrote {f}{size}\n")
     return 0
 
 
