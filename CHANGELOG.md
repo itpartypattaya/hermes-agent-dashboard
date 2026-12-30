@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.21.2 — 2026-12-31
 
 **A build by root no longer starts the programs of an agent that runs as another user.** It concerns a separate installation whose pages are built by another user than the one Hermes runs as,
 for example Hermes in Docker and the cron of root on the host. The plugin inside Hermes and an installation under one user are not affected. Reported by a tester; in the
