@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.22.0 — 2026-12-31
 
 **A build by root gives up the rights of root.** It concerns a separate installation whose pages are built by root while Hermes runs as another user. v0.21.2 no longer started the programs of
 such an agent, but root still read and wrote in its folder, where the agent can put a link in the place of a file: a file of root could end up on the page, or be written over.
@@ -14,6 +14,8 @@ such an agent, but root still read and wrote in its folder, where the agent can 
 - **To do, if root has built the pages into the folder of the agent so far:** they are written by the agent now, so give it the folder of the pages, or choose one outside. Until then the
   build ends with an error that names the command, and the old pages stay.
 - A build by root that takes more than 15 minutes is ended, so that it does not keep the next ones waiting.
+
+**The page says how each provider is doing.**
 
 - **Keys and balances** says something about every provider, also about one that does not tell what is left. Each has what its key was used for in 7 and 30 days (the bill, an estimate, or requests of
   a subscription), its last answer, and its last refusal in 30 days with the reason: no money, too many requests, or a key that was not accepted. A reserve that has not answered since
