@@ -19,6 +19,9 @@ the folder of the agent, leave `paths.venv_python` empty, set `paths.hermes_cli`
 - The command no longer looks for Python modules in the folder it is started from. A `json.py` lying there was run, whoever built the pages.
 - A file that is being written cannot be swapped for a link to have the rights of another file changed; the `.bak` copies of the settings page are not written
   through a link, and neither is the history of usage if there is one of another user's agent in its place when it is opened.
+- The tile of the command scanner counts every failure of a log. Failures in the same words were taken for one when the log gave them the same time or none;
+  only a copy of a failure in a second log is still left out.
+- Inside Hermes, Config is printed whole: sections and groups that are folded on the screen were missing on paper.
 
 ## v0.21.1 — 2026-12-28
 

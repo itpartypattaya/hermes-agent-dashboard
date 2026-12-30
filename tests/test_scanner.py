@@ -75,6 +75,19 @@ class WhatIsAFailure(ScannerCase):
         self.assertEqual(n, 3)
         self.assertAlmostEqual(last, self.now - 3 * HOUR, delta=2)
 
+    def test_every_failure_of_one_log_counts(self):
+        """A scanner of the owner's own may write no date, and a command that is tried again fails in the same words. Each time a
+        command went through unchecked; only the copy of it in the second file is not one more."""
+        self.use({**self.conf, "security": {"tirith_regex": "engine failed", "log_files": ["logs/agent.log", "logs/errors.log"]}})
+        (self.home / "logs").mkdir(exist_ok=True)
+        dated = datetime.fromtimestamp(self.now - HOUR).strftime("%Y-%m-%d %H:%M:%S") + ",120 WARNING guard: two commands\n"
+        for said, times in (("engine failed\n" * 3, 3), (dated + "  engine failed\n" * 2, 2)):
+            (self.home / "logs" / "agent.log").write_text("started\n" + said, encoding="utf-8")
+            (self.home / "logs" / "errors.log").unlink(missing_ok=True)
+            self.assertEqual(gen_security.tirith_failures_7d()[0], times, "in one file")
+            (self.home / "logs" / "errors.log").write_text(said, encoding="utf-8")
+            self.assertEqual(gen_security.tirith_failures_7d()[0], times, "the same ones in two files")
+
     def test_the_oldest_file_belongs_to_the_week_too(self):
         """A storm of warnings of something else moves the failures of the day before yesterday there."""
         self.plugin()

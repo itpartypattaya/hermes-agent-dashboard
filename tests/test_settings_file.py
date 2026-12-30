@@ -307,6 +307,20 @@ class TheView(Case):
         opened = re.findall(r'<details class="cfsec"[^>]*?( open)?>', self.view(json.dumps(many), defaults=DEFAULTS))
         self.assertEqual(opened, [" open", ""])
 
+    def test_on_paper_nothing_is_folded(self):
+        """A printed page cannot be clicked: what is folded on the screen would be missing there without a word. The list that was
+        chosen and the search stay as they are, the reader has chosen them."""
+        css = re.sub(r"/\*.*?\*/", "", (ROOT / "assets" / "embedded.css").read_text(encoding="utf-8"), flags=re.S)
+        blocks = re.findall(r"@media ([^{]+)\{((?:[^{}]*\{[^{}]*\})*)\s*\}", css)
+        always = re.sub(r"@media [^{]+\{(?:[^{}]*\{[^{}]*\})*\s*\}", "", css)
+        paper = always + "".join(rules for media, rules in blocks if "screen" not in media)
+        hidden = [one for sels, said in re.findall(r"([^{}]+)\{([^{}]*)\}", paper) if "display:none" in said for one in sels.strip().split(",")]
+        self.assertIn(".cfctl", hidden, "the rules are read")
+        self.assertIn("#cfall .miss", hidden, "what the search has left out stays out")
+        self.assertEqual([one for one in hidden if ".cfin" in one], [], "the settings of a group")
+        printed = "".join(rules for media, rules in blocks if media.strip() == "print")
+        self.assertRegex(printed, r"\.cfsec::details-content\{[^}]*content-visibility:visible", "a section that is not open")
+
     def why(self, view: str) -> dict:
         """{the setting: the sentence under its name, "" if there is none}"""
         found = {}

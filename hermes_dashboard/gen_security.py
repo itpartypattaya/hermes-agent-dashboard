@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from datetime import datetime, timedelta
 
 from . import gen_connectors, sysinfo
@@ -66,8 +67,9 @@ def tirith_failures_7d() -> tuple[int, float | None] | None:
     rx = re.compile(str(_setting("tirith_regex")), re.IGNORECASE)
     cutoff = datetime.now() - timedelta(days=7)
     line_re = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
-    failures, last, seen, unread = set(), None, False, False      # a warning is in agent.log and in errors.log, and the owner may have named both
+    failures, last, seen, unread = Counter(), None, False, False
     for name in _setting("log_files") or []:
+        here = Counter()
         at = None               # a line without a date continues the record above it
         try:
             with (home() / name).open(encoding="utf-8", errors="ignore") as fh:
@@ -83,12 +85,13 @@ def tirith_failures_7d() -> tuple[int, float | None] | None:
                         continue
                     if at is not None:
                         last = max(last or 0.0, at.timestamp())
-                    failures.add((at, line.strip()))
+                    here[at, line.strip()] += 1
         except FileNotFoundError:
             continue
         except OSError:
             unread = True
-    n = len(failures)
+        failures |= here        # the larger count, not the sum: a warning is in agent.log and in errors.log, and the owner may have named both
+    n = sum(failures.values())
     return (n, last) if n or (seen and not unread) else None
 
 

@@ -357,6 +357,19 @@ class TheRealBill(StatusCase):
         self.assertNotIn("ANTHROPIC_ADMIN_KEY", self.collect())
         self.assertNotIn("ANTHROPIC_ADMIN_KEY", str(gen_attention.unchecked(self.attention())))
 
+    def test_an_export_that_lies_somewhere_else_is_a_bill_too(self):
+        """Named in the environment, with no key and nothing collected yet: it has to be read the first time as well."""
+        self.yaml(CHAIN + "- provider: anthropic\n  model: claude-sonnet-5\n")
+        self.use({})
+        self.hermes({"openai_codex": [""]})
+        export = self.home / "export of mine.csv"
+        export.write_text(f"usage_date_utc,cost_usd\n{datetime.now(timezone.utc):%Y-%m-%d},3.25\n", encoding="utf-8")
+        bill = self.home / "cache" / "anthropic_cost.json"
+        with mock.patch.dict(os.environ, {"HERMES_DASHBOARD_ANTHROPIC_COST_CSV": str(export)}):
+            self.assertFalse(bill.exists())
+            self.collect()
+            self.assertEqual(json.loads(bill.read_text(encoding="utf-8"))["usd_30d"], 3.25)
+
 
 class TheOldCommand(StatusCase):
     """The path and the two modes of codex_quota.py are written down in other people's crontabs."""
