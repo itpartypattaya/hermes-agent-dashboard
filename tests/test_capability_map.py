@@ -176,6 +176,29 @@ class Connectors(MapCase):
         self.assertIn("mcp.example.com", cards["a"]["ds"])
         self.assertNotRegex(str(cards), "pass|key-123|abc|user")
 
+    def test_a_program_inside_the_container_of_the_agent_is_not_missing(self):
+        """Hermes in Docker, the page built outside: the path in the settings is one of the container. Hermes writes down where its
+        own program lies; what is not there on this machine either is somewhere else, and nothing can be said about it here."""
+        servers = {"mcp_servers": {"files": {"command": str(self.home / "venv" / "mcp-files")}}}
+        stamp = self.home / "gateway_state.json"
+        here = str(Path(sys.executable).resolve())
+        for argv, status in ((["/opt/hermes/hermes_cli/main.py", "gateway", "run"], "on"),      # in a container
+                             ([here, "gateway", "run"], "lack"),                                 # on this machine: it is missing
+                             (["hermes", "gateway"], "lack"), ([], "lack"), ("/opt/hermes", "lack"), (None, "lack")):   # it does not say
+            with self.subTest(argv):
+                stamp.write_text(json.dumps({"gateway_state": "running", "argv": argv}), encoding="utf-8")
+                self.assertEqual(self.states("mcp", servers)["files"], status)
+        launcher = self.home / "hermes.exe"
+        launcher.touch()                # Windows: it is written down as "hermes"
+        stamp.write_text(json.dumps({"argv": [str(launcher)[:-4]]}), encoding="utf-8")
+        self.assertEqual(self.states("mcp", servers)["files"], "lack")
+        stamp.write_text(json.dumps({"argv": ["/opt/hermes/hermes_cli/main.py"]}), encoding="utf-8")
+        with mock.patch.object(self.cfg, "data", self.home):        # the page inside Hermes is built where Hermes runs
+            self.assertEqual(self.states("mcp", servers)["files"], "lack")
+        for broken in ("", "[]", '{"argv": ["/opt/her'):
+            stamp.write_text(broken, encoding="utf-8")
+            self.assertEqual(self.states("mcp", servers)["files"], "lack")
+
     def test_a_command_with_its_arguments_keeps_them_to_itself(self):
         for command in ("npx -y mcp-remote https://mcp.example.com/sse?token=SECRET", "npx --flag=C:/Users/demo/private?token=SECRET",
                         "/opt/private/run-server --api-key=abc/SECRET", "npx SECRET/private"):

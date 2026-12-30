@@ -32,6 +32,8 @@ the folder of the agent, leave `paths.venv_python` empty, set `paths.hermes_cli`
   spellings too (`0,30 * * * *`, `7-59/20 * * * *`, `@hourly`). A build that rests at night or at weekends is no longer said to run "every 30 min", and its
   page calls itself out of date after a day of rest, not after an hour and a half.
 - **The capability map says when it is out of date**, like the main page.
+- **The capability map no longer says that an MCP server lacks its program when Hermes runs in Docker.** The program was looked for on the host. The gateway writes down where
+  its own program lies; when that is not on this machine either, nothing is said about the others. Until a gateway has run in that home, the map does not know.
 - **A build on a large database takes seconds again.** An agent at work made the build forget what it had counted, and the whole journal was read anew for every card
   of every language. Now a question is asked once in a build, and the times and tools of the messages are kept in `cache/dashboard-usage.db` (about 12 MB for
   100,000 messages), so the text of an old message is read once. On a test database of 1.8 GB with an agent writing into it: 189 seconds before, 5 now, 15 for the first build.

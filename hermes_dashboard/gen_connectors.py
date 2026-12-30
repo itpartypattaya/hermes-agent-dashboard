@@ -29,7 +29,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .common import esc, fmt_age, home, message_lines, parse_ts, primary, read_text_safe, recorded_id, rows, recall, usage_from
+from .common import esc, fmt_age, home, message_lines, parse_ts, primary, read_json, read_text_safe, recorded_id, rows, recall, usage_from
 from .config import Config, current
 from .i18n import _, pl, set_lang
 from .read_yaml import read_yaml
@@ -269,10 +269,21 @@ def _server(name: str, srv: dict, y: dict) -> tuple[str, str]:
     command = str(srv.get("command") or "")
     if not command and not srv.get("url"):
         return "lack", _("a command or an address (url)")
-    if os.path.isabs(command) and not os.path.exists(command) and not shutil.which(command):
+    if os.path.isabs(command) and not os.path.exists(command) and not shutil.which(command) and not _elsewhere():
         name = _program(command)
         return "lack", _("the program {f}").format(f=name) if name else _("the program it starts")
     return ON
+
+
+def _elsewhere() -> bool:
+    """Hermes has files of its own that are not seen from here, in Docker for example: then a program that is missing here may well be there.
+    The gateway writes down where its own program lies (gateway/status.py `_record_argv`)."""
+    if current().data:                  # the page inside Hermes is built beside it
+        return False
+    argv = _dict(read_json(home() / "gateway_state.json")).get("argv")
+    program = argv[0] if isinstance(argv, list) and argv and isinstance(argv[0], str) else ""
+    # on Windows the launcher leaves the .exe out
+    return (program.startswith("/") or os.path.isabs(program)) and not any(os.path.exists(program + end) for end in ("", ".exe"))
 
 
 def _program(command: str) -> str:
