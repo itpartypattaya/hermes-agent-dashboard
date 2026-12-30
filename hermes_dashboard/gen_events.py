@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import re
 import sqlite3
-import subprocess
 import time
 from datetime import datetime, timezone
 
 from .common import (connect_ro, duration, esc, fallback, home, paid_label, parse_ts, primary, reserves_stated, tz, tz_label,
                      usage_from)
+from . import sysinfo
 from .config import current
 from .gen_cron import failed_status, job_problems, overdue, read_jobs, strip_name, undelivered_text
 from .i18n import _, date_fmt
@@ -112,11 +112,10 @@ def autosync_event() -> list[dict]:
 
 def deploy_event() -> list[dict]:
     try:
-        out = subprocess.run(["git", "-C", str(home()), "log", "-1", "--format=%ct\t%s"],
-                             capture_output=True, text=True, timeout=10).stdout.strip()
+        out = sysinfo.git("log", "-1", "--format=%ct\t%s")
         epoch_s, subj = out.split("\t", 1)
         return [ev(float(epoch_s), "var(--avail)", _("Config deploy: <b>{s}</b>").format(s=esc(subj[:90])))]
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except ValueError:
         return []
 
 

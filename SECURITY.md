@@ -12,7 +12,7 @@ What counts as a hole, for example:
 - a forgotten fact, or a memory map that was switched off, that is still on a page after the next build;
 - a page or the data in it that runs a script, or sends anything anywhere;
 - the settings page writing outside its own files, or obeying a request of another site;
-- a build that starts something other than what the README lists.
+- a build that starts something other than what the README lists, or something that a user other than the one who builds can change.
 
 What the pages show on purpose, and who can open them, is described in the README:
 [the plugin inside Hermes](plugin/README.md#what-it-reads-runs-sends-and-keeps), [a separate installation](README.md#deployment-notes).

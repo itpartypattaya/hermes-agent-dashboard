@@ -1,3 +1,4 @@
+# In the crontab of the user Hermes runs as, not of root (README, "Which user builds the pages").
 # Regenerate every 30 minutes; the log keeps generator stderr (the only place a
 # failed generator shows up — the exit code stays 0 by design).
 */30 * * * * HERMES_HOME=$HOME/.hermes $HOME/.hermes/hermes-agent-dashboard/bin/hermes-agent-dashboard build --config $HOME/.hermes/dashboard/dashboard.json >> $HOME/.hermes/logs/dashboard.log 2>&1

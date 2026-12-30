@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+**A build by root no longer starts the programs of an agent that runs as another user.** It concerns a separate installation whose pages are built by another user than the one Hermes runs as,
+for example Hermes in Docker and the cron of root on the host. The plugin inside Hermes and an installation under one user are not affected. Reported by a tester; in the
+code since the first releases, for `hermes` since v0.12.0.
+
+If this is you: build as the user of Hermes ("Which user builds the pages" in the README), or update. The settings alone do not close it in the older versions: `"hermes_cli": "off"` gives way
+to a `budgets.env` in the home of the agent, and the capability map starts `paths.venv_python` too. Git is asked by them in any case. Who can do neither makes the hole smaller, not closed:
+keep `paths.budgets_env`, `dashboard.json` and the dashboard itself out of
+the folder of the agent, leave `paths.venv_python` empty, set `paths.hermes_cli` to `off` and `views.memory_map` to `false`, and start the build from another folder.
+
+- When another user can change the folder of the agent or a program of it, the build starts nothing from its folder: not `hermes`, not the Python of its venv (for Config and to read `config.yaml`), not the
+  exporter of the memory map, not `git`, whose settings can name programs. The log says so (`[owner] …`), and so do Config and the memory map.
+- A command named in `paths.hermes_cli` is still asked if that user cannot change it, but no longer gets `HERMES_HOME`: Hermes loads the plugins of the home it is given.
+- Root starts nothing a group with members, or everybody, can write to either; the log names the file.
+- From a `budgets.env` another user can change only the three numbers of `budgets.example.env` are taken. It could set any variable: `LD_PRELOAD`, or a `hermes` of its own that went before `"hermes_cli": "off"`.
+- The command no longer looks for Python modules in the folder it is started from. A `json.py` lying there was run, whoever built the pages.
+- A file that is being written cannot be swapped for a link to have the rights of another file changed; the `.bak` copies of the settings page are not written
+  through a link, and neither is the history of usage if there is one of another user's agent in its place when it is opened.
+- The tile of the command scanner counts every failure of a log. Failures in the same words were taken for one when the log gave them the same time or none;
+  only a copy of a failure in a second log is still left out.
+- Inside Hermes, Config is printed whole: sections and groups that are folded on the screen were missing on paper.
+
 ## v0.21.1 — 2026-12-28
 
 **The admin key of Anthropic stays where it belongs.** Found by the review of the Hermes plugin catalog and the reviews after it; no leak has been seen.

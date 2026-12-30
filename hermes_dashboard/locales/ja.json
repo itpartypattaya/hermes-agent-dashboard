@@ -1918,5 +1918,6 @@
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "名前の横は、cron ジョブとコマンドを含む累計の使用回数と、最後に使った日です。",
   "last {d}": "最終 {d}",
   "reasoning {p}": "推論 {p}",
-  "Part of Hermes": "Hermes の部分"
+  "Part of Hermes": "Hermes の部分",
+  "Another user than the one who builds these pages can change the folder or the programs of the agent, so the build starts nothing from there. Build the pages as the user of Hermes.": "これらのページを生成しているユーザーとは別のユーザーが、エージェントのフォルダーやプログラムを変更できます。そのため、そこからは何も起動しません。Hermes のユーザーでページを生成してください。"
 }

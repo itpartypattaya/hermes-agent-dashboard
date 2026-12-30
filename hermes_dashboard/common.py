@@ -68,18 +68,22 @@ def atomic_write(target: Path, data, mode: int = 0o644) -> None:
     refuses to replace a file while a reader holds it; POSIX does not care.
     """
     binary = isinstance(data, (bytes, bytearray))
+    by_name = not hasattr(os, "fchmod")         # Windows
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=str(target.parent), prefix="." + target.name + ".",
                                     suffix=".tmp")
     tmp = Path(tmp_name)
     try:
+        if not by_name:
+            os.fchmod(fd, mode)     # by the open file: whoever owns the folder can put a link in the place of the name
         if binary:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(data)
         else:
             with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
                 fh.write(data)
-        os.chmod(tmp, mode)
+        if by_name:
+            os.chmod(tmp, mode)
         for attempt in range(10):
             try:
                 tmp.replace(target)

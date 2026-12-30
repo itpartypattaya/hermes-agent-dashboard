@@ -1951,5 +1951,6 @@
   "Next to the name: how many times in all, scheduled jobs and commands included, and the last time.": "名称旁边是累计使用次数（包括定时任务和命令）以及最近一次使用的日期。",
   "last {d}": "最近 {d}",
   "reasoning {p}": "推理 {p}",
-  "Part of Hermes": "Hermes 的部分"
+  "Part of Hermes": "Hermes 的部分",
+  "Another user than the one who builds these pages can change the folder or the programs of the agent, so the build starts nothing from there. Build the pages as the user of Hermes.": "除了生成这些页面的用户之外，还有其他用户可以修改智能体的文件夹或程序，因此构建不会启动其中的任何程序。请用运行 Hermes 的用户来生成页面。"
 }

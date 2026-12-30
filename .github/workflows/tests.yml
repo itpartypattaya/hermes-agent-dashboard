@@ -36,6 +36,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run tests (stdlib unittest, no network)
         run: python -m unittest discover -s tests -v
+      # Whose files a build may start is about root, and some of it only root can test. The Python of the system: root starts no other
+      - name: The same as root, for a home of another user
+        if: matrix.python-version == '3.13'
+        run: sudo env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m unittest tests.test_whose -v
 
   # The dashboard reads what Hermes core writes (state.db, cron/jobs.json, config.yaml), while the unit tests
   # above build those files by hand and every reader fails open: a format change would show as "—" or an empty

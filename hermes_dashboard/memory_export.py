@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .config import Config, child_environment
 from .gen_memory_map import MapUnavailable, _tz
+from .whose import other_agent
 
 
 def _python(cfg: Config) -> str:
@@ -31,6 +32,8 @@ def command(cfg: Config) -> list[str]:
     plugin = str(cfg.get("memory_map.plugin_dir", "") or "")
     if not plugin:
         raise MapUnavailable("not_configured")
+    if found := other_agent(cfg):
+        raise MapUnavailable("another_user", str(found))
     script = cfg.path_in_home(plugin) / "memory_map.py"
     if not script.is_file():
         raise MapUnavailable("no_plugin", str(script))

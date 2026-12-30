@@ -5,7 +5,7 @@ trigger a rebuild, so this is a tiny local server that renders **inside the same
 design system** (same style.css, sidebar and tabs as the dashboard) and offers
 one form field per setting instead of a raw JSON blob.
 
-    python -m hermes_dashboard.settings [--config dashboard.json] [--host 127.0.0.1] [--port 8648]
+    bin/hermes-agent-dashboard settings [--config dashboard.json] [--host 127.0.0.1] [--port 8648]
 
 What it can do: edit dashboard.json field by field (schema in settings_schema.py),
 edit budgets.env key by key (comments preserved), upload a billing export CSV into
@@ -49,7 +49,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from . import common, gen_banner, gen_chats, gen_usage, render
 from .common import atomic_write, cost_age_days, esc, read_json
-from .config import DEFAULTS, LANG_CHARS, Config, child_environment, load_config, set_current
+from .config import DEFAULTS, LANG_CHARS, NUMBER_RE, START, Config, child_environment, load_config, set_current
 from .gen_cron import read_jobs
 from .i18n import _, available, canonical, date_fmt, name as lang_name, punctuate, set_lang
 from .settings_schema import BUDGET_HELP, PAY_WAYS, SCHEMA
@@ -67,7 +67,7 @@ ENV_LINE_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
 SERVER_ONLY = ("paths.hermes_home", "paths.out_dir", "paths.venv_python", "paths.hermes_cli", "paths.node", "paths.budgets_env",
                "paths.history_csv", "paths.config_descriptions", "memory_map.plugin_dir", "memory_map.python",
                "memory_map.store", "config_map.truth_ref", "security.log_files", "providers.primary.quota_cache")
-NUMBER_RE = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+
 # A number is enough to break the shell that sources budgets.env when it lands in one of these.
 RESERVED_RE = re.compile(r"PATH|HOME|IFS|ENV|SHELL|HERMES_HOME|(LD_|BASH|PYTHON).*")
 
@@ -442,7 +442,7 @@ class State:
                 keys=", ".join(locked))
         p.parent.mkdir(parents=True, exist_ok=True)
         if p.is_file():
-            p.with_suffix(".json.bak").write_bytes(p.read_bytes())
+            _keep_as(p, ".json.bak")
         _atomic(p, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
         self._use(load_config(str(p)))
         return None
@@ -481,7 +481,7 @@ class State:
             extra.append((nk, nv))
         p.parent.mkdir(parents=True, exist_ok=True)
         if p.is_file():
-            p.with_suffix(".env.bak").write_bytes(p.read_bytes())
+            _keep_as(p, ".env.bak")
         _atomic(p, render_env(lines, values, extra))
         return None
 
@@ -501,7 +501,7 @@ class State:
         self.build_running = True
 
         def run():
-            cmd = [sys.executable, "-m", "hermes_dashboard.build", "--config", str(self.cfg_path())]
+            cmd = [sys.executable, "-c", START, "hermes_dashboard.build", "--config", str(self.cfg_path())]
             env = child_environment(self.cfg.home, {"PYTHONPATH": str(Path(__file__).parent.parent)})
             tries = 0
             while True:
@@ -525,6 +525,11 @@ class State:
                         return
 
         threading.Thread(target=run, daemon=True).start()
+
+
+def _keep_as(p: Path, suffix: str) -> None:
+    """The file as it was, beside the new one. In the place of a link, never into what it leads to."""
+    atomic_write(p.with_suffix(suffix), p.read_bytes(), mode=p.stat().st_mode & 0o777)
 
 
 def _atomic(p: Path, text: str) -> None:

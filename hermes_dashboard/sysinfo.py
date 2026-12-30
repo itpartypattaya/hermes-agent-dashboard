@@ -14,6 +14,7 @@ from pathlib import Path
 from .common import home, tz
 from .config import current
 from .i18n import _, number
+from .whose import other_agent
 
 
 def _run(cmd: list[str], timeout: int = 10) -> str:
@@ -21,6 +22,12 @@ def _run(cmd: list[str], timeout: int = 10) -> str:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+def git(*args: str) -> str:
+    """What git says about the home of the agent, "" if nothing. The settings of a repository name programs git starts, so
+    one of another user is left alone."""
+    return "" if other_agent(current()) else _run(["git", "-C", str(home()), *args]).strip()
 
 
 def gateway_state() -> str:
@@ -111,9 +118,7 @@ def ram() -> tuple[str, float | None]:
 
 def git_head() -> tuple[str, str]:
     """(short sha, 'sha · subject' cut to 50 chars) of the config repo."""
-    repo = str(home())
-    sha = _run(["git", "-C", repo, "log", "-1", "--format=%h"]).strip()
-    subj = _run(["git", "-C", repo, "log", "-1", "--format=%h · %s"]).strip()
+    sha, subj = git("log", "-1", "--format=%h"), git("log", "-1", "--format=%h · %s")
     return sha or "—", (subj[:50] if subj else "—")
 
 
