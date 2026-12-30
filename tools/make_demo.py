@@ -649,8 +649,7 @@ def build_home(home: Path) -> None:
     # what `hermes auth list` and `hermes usage` said about the main model and its reserves
     (home / "cache" / "provider-status.json").write_text(json.dumps({"error": "", "providers": {
         "openai-codex": {"state": "ok", "state_at": now, "snapshot": {
-            "fetched_at": ran(0), "provider": "openai-codex", "details": ["Credits balance: $4.10"],
-            "windows": [{"key": "session", "label": "session window", "upstream_label": "Session", "remaining_percent": 63.0, "reset_at": ran(-91.2)}]}},
+            "fetched_at": ran(0), "provider": "openai-codex", "windows": [], "details": ["Credits balance: $4.10"]}},
         "anthropic": {"state": "ok", "state_at": now, "silent_at": now},
         "gemini": {"state": "cooldown", "state_at": now, "until": now + 5 * 3600, "silent_at": now}}}), encoding="utf-8")
     # 37% spent in 40 hours: at this pace the rest ends before the reset

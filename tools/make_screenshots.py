@@ -12,6 +12,7 @@ not carry those, so here they are invented too.
 from __future__ import annotations
 
 import io
+import json
 import os
 import sys
 import tempfile
@@ -39,6 +40,11 @@ def build(out: Path) -> None:
     import make_demo
     home = out / "_home"
     make_demo.build_home(home)
+    # Hermes tells the quota of the main model along with its balance; in the demo it has a file of its own only
+    said, quota = home / "cache" / "provider-status.json", json.loads((home / "cache" / "quota.json").read_text(encoding="utf-8"))
+    status = json.loads(said.read_text(encoding="utf-8"))
+    status["providers"]["openai-codex"]["snapshot"]["windows"] = [{**w, "upstream_label": "Session"} for w in quota["windows"]]
+    said.write_text(json.dumps(status), encoding="utf-8")
     os.environ["HERMES_HOME"] = str(home)
 
     from hermes_dashboard import build as engine, gen_cron, sysinfo
