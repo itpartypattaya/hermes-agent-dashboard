@@ -601,9 +601,12 @@ def demo_health(home: Path) -> None:
     here = datetime.now()
     errors = [(hours, "WARNING", "gateway.run") for hours in (15 * 24, 14.5 * 24)] + [(9 * 24 + n / 60, "ERROR", "discord.gateway") for n in range(23)]
     errors += [(day * 24 + 3, "ERROR", "tools.vision_tools") for day in (1, 2, 4, 5, 6, 8, 11)] + [(30, "ERROR", "cron.scheduler"), (31, "ERROR", "cron.scheduler")]
+    # a paid reserve ran out of money and was topped up, another one is resting after too many requests
+    said = {(4 * 24, "WARNING", "agent.chat_completion_helpers"): "Profile default: claude-sonnet-5 via anthropic refused for billing/credits — using fallback x via y.",
+            (1, "WARNING", "agent.auxiliary_client"): "Auxiliary title_generation: rate limit on gemini and all fallbacks exhausted"}
     (home / "logs" / "errors.log").write_text("".join(
-        "%s,000 %s %s: demo\n" % ((here - timedelta(hours=h)).strftime("%Y-%m-%d %H:%M:%S"), level, module)
-        for h, level, module in sorted(errors, reverse=True)), encoding="utf-8")
+        "%s,000 %s %s: %s\n" % ((here - timedelta(hours=row[0])).strftime("%Y-%m-%d %H:%M:%S"), row[1], row[2], said.get(row, "demo"))
+        for row in sorted(errors + list(said), reverse=True)), encoding="utf-8")
 
 
 def build_home(home: Path) -> None:
@@ -728,7 +731,8 @@ def main(argv=None) -> int:
         import shutil
         shutil.rmtree(home)
     build_home(home)
-    env = dict(os.environ, HERMES_HOME=str(home), PYTHONPATH=str(ROOT))
+    # a Hermes of this machine would set itself up in the made-up home
+    env = dict(os.environ, HERMES_HOME=str(home), PYTHONPATH=str(ROOT), HERMES_DASHBOARD_HERMES_CLI="off")
     r = subprocess.run([sys.executable, "-m", "hermes_dashboard.build",
                         "--config", str(home / "dashboard" / "dashboard.json"), "--out", str(out)],
                        env=env, text=True)

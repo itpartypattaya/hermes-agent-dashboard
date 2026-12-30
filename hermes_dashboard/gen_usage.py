@@ -15,15 +15,16 @@ import calendar
 import contextlib
 import re
 import sqlite3
+import sys
 import time
 from datetime import date, datetime, timedelta
 
-from . import gen_chats, periods, provider_status, quota_history, usage_history
+from . import gen_chats, periods, provider_log, provider_status, quota_history, usage_history
 from .common import (
     _host, active, chain_known_since, connect_ro, cost_age_days, duration, esc, eff_bar, fmt_tok, fmt_usd, free_cond, home,
     forced_fallback_of, former_reserves, is_free_row, local_day, message_lines, metrics, num, parse_ts, primary, primary_cond, primary_model, provider_cond,
     price_of, prices, provider_name, read_json, recall, recorded_id,
-    kept_columns, remain_color, reserves, reserves_stated, sec, sessions_from,
+    kept_columns, on_free_key, remain_color, reserves, reserves_stated, sec, sessions_from,
     simple_bar, sql_str, today, tz, ubar, unlisted, usage_from, yaml_get,
 )
 from .config import DEFAULTS, current
@@ -64,8 +65,12 @@ def usage_rows(db, cond: str, by: tuple, days: int = 30) -> list[dict]:
     """Sums of AGG_SQL for the calls that match `cond`, one row per value of the columns `by`."""
     names = ", ".join(f"coalesce({c},'') {c}" for c in by)
     sql = AGG_SQL.replace("SELECT", f"SELECT {names},", 1) + " GROUP BY " + ", ".join(str(n + 1) for n in range(len(by)))
-    return [dict(r) for r in recall(("usage by", by, days, cond), lambda: [dict(r) for r in db.execute(
+    rows = [dict(r) for r in recall(("usage by", by, days, cond), lambda: [dict(r) for r in db.execute(
         sql.format(source=usage_from(), cond=cond, active=active(), since="started_at"), (periods.ago(days),))])]
+    if "included" in by:        # two columns have this name and the row gives the first, 0 or 1; judge() compares the count with `n`
+        for r in rows:
+            r["included"] = r["n"] if r["included"] else 0
+    return rows
 
 
 def session_counts(db, days: int, cond: str) -> dict:
@@ -277,39 +282,174 @@ def _detail(line: str) -> str:
     return _("resets of the quota in reserve: {n}").format(n=said[1]) if said else line
 
 
-def balance_card() -> str:
-    """What is left at the providers in use, as each of them tells Hermes, and whether its key works.
+# Where a provider shows what is left, for those whose key does not tell it. Printed, not linked: the page sends nobody anywhere.
+BALANCE_SITES = {"openai-api": "platform.openai.com", "anthropic": "platform.claude.com", "gemini": "aistudio.google.com"}
 
-    A provider that tells nothing is named as such: an empty place would read as zero, or as "all is well".
+
+def _meters(windows: list, taken: float | None, now: float) -> str:
+    """A bar for every window: what is still free of it, and when it begins anew."""
+    out = ""
+    for w in windows:
+        name, reset = _("limit of the key") if w["upstream_label"] == "API key quota" else _(w["label"]), parse_ts(w.get("reset_at"))
+        if reset is not None and reset <= now and (taken is None or reset > taken):
+            out += f'<div class="d">{esc(name)}: {esc(_("this window has reset since the snapshot; no new reading yet"))}</div>'
+            continue
+        rem = float(w["remaining_percent"])
+        till = _("resets {t}").format(t=_moment(reset)) if reset is not None else ""
+        out += (f'<div class="mtr"><span class="l">{esc(name)}</span><span class="ubt"><span class="ubf" style="width:{max(2, min(100, rem)):.0f}%;'
+                f'background:{remain_color(rem)}"></span></span><b>{esc(_("{n}% free").format(n=f"{rem:.0f}"))}</b><span class="t">{esc(till)}</span></div>')
+    return out
+
+
+def _moment(at: float) -> str:
+    return date_fmt(datetime.fromtimestamp(at, tz()), "%d.%m %H:%M")
+
+
+def spent(db, pid: str, days: int) -> dict:
+    """What the key of a provider was used for, whichever model it was: {"usd": None = no money is known, "real": the bill of the
+    provider, "calls", "no_price": requests nobody has a price for, "plan": requests of a subscription}. Judged entry by entry, like the
+    cards of the models, but a call that two entries cover counts once: the key was charged once."""
+    prim, stated = primary(), reserves_stated()
+    out = {"usd": None, "real": False, "calls": 0, "no_price": 0, "plan": 0}
+    seen = [f"billing_provider = {sql_str(pid)}"]
+
+    def rows_of(cond: str, by: tuple = ("included",)) -> list[dict]:
+        """The rows of an entry that no entry before it has taken."""
+        found = usage_rows(db, " AND ".join([*seen, cond]), by, days)
+        seen.append(f"NOT coalesce({cond}, 0)")
+        out["calls"] += sum(a["calls"] for a in found)
+        return found
+
+    def add(kind: str, usd: float | None, rows: list[dict]) -> None:
+        nothing = kind == "paid" and not usd and not any(a["in_tok"] or a["out_tok"] or a["cache"] for a in rows)
+        if nothing:                 # an answer that named no tokens: a tariff makes no price of it
+            out["no_price"] += sum(a["calls"] for a in rows)
+        elif usd is not None:
+            out["usd"] = (out["usd"] or 0) + usd
+
+    # nobody pays for these by the token, whatever price Hermes knows for the model
+    for a in rows_of(free_cond()):
+        out["plan"] += a["calls"] if a["included"] and not stated else 0
+    paid = [p for p in reserves()[0] + former_reserves() if p.get("id") == pid and p.get("billing", "usage") == "usage"]
+    entries = [(provider_cond(p), {**p, "stated": stated and not has_plan(p)}) for p in paid]
+    if pid == prim["id"]:
+        entries.append((primary_cond(), main_entry(prim)))
+    for cond, p in entries:
+        rows = rows_of(cond)
+        if p is None and prim["billing_stated"]:            # the owner says that the tokens of his main model cost nothing
+            out["plan"] += sum(a["calls"] for a in rows) if prim["billing"] == "subscription" else 0
+            continue
+        if rows:
+            add(*settle(rows, p), rows)
+        out["plan"] += sum(a["calls"] for a in rows if judge(a, p)[0] == "subscription")
+        out["no_price"] += 0 if p and has_tariff(p) else sum(a["no_price"] for a in rows)
+    for a in rows_of("1", ("model", "included", "endpoint")):           # models no entry names
+        price = price_of(pid, a["url"], model=a["model"])
+        if stated and not price and not on_free_key(pid, a["model"], a["url"]):
+            out["no_price"] += a["calls"]                   # as in the table of models: nobody has said whether these cost money
+            continue
+        kind, usd = judge(a, price)
+        add(kind, usd, [a])
+        out["plan"] += a["calls"] if kind == "subscription" else 0
+        out["no_price"] += 0 if has_tariff(price or {}) else a["no_price"]
+    # a bill is of the whole account, so there is nothing to add to it
+    bill = next((b for b in (invoice(db, p, days) for _cond, p in entries if p) if b), None)
+    return {**out, "usd": bill["usd"], "real": True, "no_price": 0} if bill else out
+
+
+def _columns_of(db, table: str) -> set:
+    return {r[1] for r in db.execute(f"PRAGMA main.table_info({table})")}
+
+
+def _spent(db, pid: str) -> tuple[str, str, str, bool]:
+    """(the column of the money or the requests, how it is paid for if not by the token, a remark, whether the money is an estimate)."""
+    week, month = spent(db, pid, 7), spent(db, pid, 30)
+
+    def column(value: str, *small: str) -> str:
+        return f'<span class="v">{esc(value)}</span>' + "".join(f"<small>{esc(line)}</small>" for line in small)
+    if month["usd"] is None:
+        how = ("" if not month["calls"] else _("inside the subscription") if month["plan"] == month["calls"]
+               else _("Hermes has no price for this model") if month["no_price"] else _("no bill per token"))
+        counted = "api_call_count" in _columns_of(db, "sessions") or month["calls"]        # an old Hermes does not count them
+        return column(num(month["calls"]) if counted else "—", _("requests in 30 days"),
+                      _("{v} in 7 days").format(v=num(week["calls"]) if counted else "—")), how, "", False
+
+    def money(part: dict) -> str:
+        # requests without any price are not "$0.00"
+        return "—" if part["usd"] is None and part["calls"] else ("" if part["real"] else "≈ ") + fmt_usd(part["usd"] or 0)
+    blank = _("Requests without a price, not in the money: {n}.").format(n=num(month["no_price"])) if month["no_price"] else ""
+    return (column(money(month), _("in 30 days") + (" · " + _("real $") if month["real"] else ""), _("{v} in 7 days").format(v=money(week))),
+            "", blank, not (month["real"] and week["real"]))
+
+
+def _answers(db, pid: str, names: list[str], now: float) -> tuple[str, str, bool]:
+    """(when it last answered, when and why it last refused, whether nothing has come from it since that refusal)."""
+    # without this table the only time is the one a conversation began at, which says nothing about its last answer
+    timed = "last_seen" in _columns_of(db, "session_model_usage")
+    last = agg_where(db, 0, f"billing_provider = {sql_str(pid)}")["last"] if timed else None
+    answered = _("Last answer {t}").format(t=_moment(last)) if last else ""
+    refused = provider_log.last_refusal(names, now - 30 * 86400)
+    if not refused:
+        return answered, "", False
+    at, why = refused
+    silent = not last or last < at
+    words = {"money": _("no money or credits, or a spending limit is reached"), "limit": _("too many requests or the quota is used up"),
+             "key": _("the key was not accepted")}[why]
+    said = _("Refused {t}: {why}").format(t=_moment(at), why=words)
+    if not timed:
+        return answered, said, False
+    return answered, said + " · " + (_("no answer since") if silent else _("has answered since")), silent
+
+
+def balance_card(db=None) -> str:
+    """Every provider in use: what is left there as it tells Hermes, what its key was used for, and when it last answered or refused.
+
+    Few providers tell what is left to an ordinary key. One that does not is named as such, with the place to look: an empty place
+    would read as zero, or as "all is well".
     """
     known = provider_status.known()
     if len(known) < 2 and not any((e.get("snapshot") or {}).get("details") for _pid, e in known):
         return ""
-    now, rows = time.time(), ""
-    for i, (pid, entry) in enumerate(known):
+    if db is None:
+        db = connect_ro()
+        if db is None:
+            return ""
+        with contextlib.closing(db):
+            return balance_card(db)
+    now, rows, asked, untold, guessed = time.time(), "", provider_status.names(), [], False
+    for pid, entry in known:
         state, until, _why = provider_status.state_of(pid)
-        words = {"ok": _("in use by Hermes"), "rejected": _("the key was rejected — sign in again"), "cooldown": _("paused by a limit")}.get(state, "—")
-        if state == "cooldown" and until:
-            words = _("paused until {t}").format(t=date_fmt(datetime.fromtimestamp(until, tz()), "%d.%m %H:%M"))
-        color = {"ok": "var(--ok)", "rejected": "var(--no)", "cooldown": "var(--part)"}.get(state, "var(--ink3)")
+        answered, refused, silent = _answers(db, pid, asked[pid], now)
+        money, how, blank, estimate = _spent(db, pid)
+        guessed = guessed or estimate
+        main = pid == primary()["id"]
+        # Hermes will try a key again after a refusal, which does not make it work
+        pip, words = {"ok": ("warn", "") if silent else ("ok", ""), "rejected": ("bad", _("the key was rejected — sign in again")),
+                      "cooldown": ("warn", _("paused until {t}").format(t=_moment(until)) if until else _("paused by a limit"))}.get(
+                          state, ("off", _("the state of the key is not known")))
         snap = entry.get("snapshot") or {}
-        lines = [_detail(d) for d in snap.get("details", [])]
-        if pid != primary()["id"]:              # the windows of the main model have a card of their own
-            lines += [_("{w}: {n}% free").format(w=_("limit of the key") if w["upstream_label"] == "API key quota" else _(w["label"]),
-                                                 n=f'{w["remaining_percent"]:.0f}') for w in snap.get("windows", [])]
+        at = parse_ts(snap.get("fetched_at"))
+        left = "".join(f'<div class="d"><b>{esc(_detail(d))}</b></div>' for d in snap.get("details", [])) + _meters(snap.get("windows", []), at, now)
         if entry.get("silent_at"):
-            lines = [_("The provider does not tell Hermes what is left on the account.")]
-        elif not lines:
-            lines = [_("What is left is shown in the card of the limits.") if snap.get("windows") else _("No answer yet about what is left.")]
-        else:
-            at = parse_ts(snap.get("fetched_at"))
-            if at is None or now - at > QUOTA_FRESH_S:
-                lines.append(_("as of {t} · {a} ago").format(t=date_fmt(datetime.fromtimestamp(at, tz()), "%d.%m %H:%M"),
-                                                             a=duration(now - at)) if at else _("age unknown"))
-        rows += (f'<div class="ubar"{" style=margin-top:14px" if i else ""}><div class="ubh"><span>{esc(provider_name(pid))}</span>'
-                 f'<b style="color:{color}">{esc(words)}</b></div>' + "".join(f'<div class="ubp">{esc(line)}</div>' for line in lines) + '</div>')
-    return (f'<div class="card full" id="balance"><div class="uhead"><h3>{esc(_("Keys and balances"))}</h3></div>{rows}'
-            f'<div class="algo" style="margin-top:12px">{_("Hermes asks the providers itself; the page does not read its keys.")}</div></div>')
+            left, site = "", BALANCE_SITES.get(pid)
+            untold.append(provider_name(pid) + (f" ({site})" if site else ""))
+        elif not left:
+            left = f'<div class="d">{esc(_("No answer yet about what is left."))}</div>'
+        elif at is None or now - at > QUOTA_FRESH_S:
+            old = _("as of {t} · {a} ago").format(t=_moment(at), a=duration(now - at)) if at else _("age unknown")
+            left += f'<div class="d">{esc(old)}</div>'
+        role = (_("main model") if main else _("in reserve")) + (f" · {how}" if how else "")
+        said = " · ".join(part for part in (esc(answered), f"<b>{esc(words)}</b>" if words else "") if part)
+        lines = [("d", said), ("d late" if silent else "d", esc(refused)), ("d", esc(blank))]
+        rows += (f'<div class="lnk{" act" if main and pip == "ok" else ""}"><span class="pip {pip}"></span><div class="w"><div class="r">{esc(role)}</div>'
+                 f'<div class="n">{esc(provider_name(pid))}</div>'
+                 + "".join(f'<div class="{cls}">{line}</div>' for cls, line in lines if line)
+                 + f'{left}</div><div class="c">{money}</div></div>')
+    note = [_("{names}: the provider does not tell Hermes what is left on the account, it is on its site.").format(names=", ".join(untold))] if untold else []
+    note += [_("≈ is an estimate by the prices Hermes knows, not a bill.")] if guessed else []
+    note += [_("Hermes asks the providers itself; the page does not read its keys."), _("What else uses the same key is not here.")]
+    return (f'<div class="card full" id="balance"><h3>{esc(_("Keys and balances"))}</h3><div class="chainv">{rows}</div>'
+            f'<div class="algo">{esc(" ".join(note))}</div></div>')
 
 
 TOKEN_TYPE_LABELS = {
@@ -1102,9 +1242,15 @@ def build() -> tuple[str, str]:
         return "", ""
     with contextlib.closing(db):
         cards = periods.each("usage", lambda days: _cards(db, days))
+        try:
+            keys = balance_card(db)
+        except Exception as e:                  # noqa: BLE001 — as broad as build._safe(): one bad record must not cost the cards around it
+            print(f"[section] keys and balances failed: {type(e).__name__}: {e}", file=sys.stderr)
+            keys = (f'<div class="card full" id="balance"><h3>{esc(_("Keys and balances"))}</h3><div class="algo">'
+                    + esc(_("The card could not be counted; the log of the build says why.")) + "</div></div>")
     main, rest, work = (periods.per(lambda days: (cards[days] or (periods.failed(days), "", ""))[part]) for part in range(3))
     usage = sec(_("API usage — tokens and cost"), _("state.db · real data"),
-                periods.switch() + '<div class="grid us2">' + main + quota_card() + balance_card() + rest + '</div>')
+                periods.switch() + '<div class="grid us2">' + main + quota_card() + keys + rest + '</div>')
     analytics = sec(_("Analytics · how the agent works"), _("state.db · tokens, activity, chats"),
                     periods.switch() + '<div class="grid us2">' + work + gen_chats.build() + '</div>',
                     sec_id="analytics")

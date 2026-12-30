@@ -15,6 +15,15 @@ such an agent, but root still read and wrote in its folder, where the agent can 
   build ends with an error that names the command, and the old pages stay.
 - A build by root that takes more than 15 minutes is ended, so that it does not keep the next ones waiting.
 
+- **Keys and balances** says something about every provider, also about one that does not tell what is left. Each has what its key was used for in 7 and 30 days (the bill, an estimate, or requests of
+  a subscription), its last answer, and its last refusal in 30 days with the reason: no money, too many requests, or a key that was not accepted. A reserve that has not answered since
+  a refusal is no longer green. All of it is from `state.db` and `logs/errors.log`: no new question to a provider, and no key is read.
+- The card looks like the block of the routes: a row for each provider with a dot for the state of its key, the money or the requests of 30 days at the side, and a bar for every quota window.
+  Who does not tell what is left is named once, under the rows, with the site where it can be seen.
+- **Routing and fallback policy** shows what a reserve of config.yaml paid by the token, or such a main model, costs per million tokens, input and output, instead of the word "usage". The tariff of the settings goes first, then the
+  price list Hermes keeps of models.dev. A model that is in neither, and one at another address than its provider's own, stays "usage". Long requests can cost more than the price shown.
+- A subscription used in more than one conversation could lose its name in **Other models** and in the table of models and stand there as a model nobody bills for.
+
 ## v0.21.2 — 2026-12-31
 
 **A build by root no longer starts the programs of an agent that runs as another user.** It concerns a separate installation whose pages are built by another user than the one Hermes runs as,

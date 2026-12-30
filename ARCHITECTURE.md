@@ -36,6 +36,8 @@ else may import them without a check.
   `usage_history.py` also keeps `kept_lines`, who wrote every message, when and with which tool: a question about these goes to `message_lines()` in
   `common.py`, not to `messages`, where SQLite reads gigabytes of text to answer it. A build asks each question once (`recall()`), though the agent goes on writing.
 - `provider_status.py`, `gen_memory_map.py`: the only questions to the command `hermes`.
+- `provider_log.py`: when and why a provider last refused, from `logs/errors.log`. Only the time, the provider and one word for the reason leave it.
+- `price_list.py`: what a model costs per million tokens, from the public list Hermes keeps in its home (`models_dev_cache.json`).
 - The defaults of Hermes, for the Config page inside it: `plugin_api.py` reads `DEFAULT_CONFIG` of `hermes_cli.config`, a module Hermes publishes for plugins, and
   hands it to the build on the standard input (`--defaults`, `cfg.defaults`). The build itself imports nothing of the core.
 - `unroot.py`: a build by root that gives its rights away; not in the plugin.

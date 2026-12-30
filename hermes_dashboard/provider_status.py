@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .common import _config_provider, atomic_write, bills, cache_dir, parse_ts, primary_id, read_json, recorded_id, reserves, tz
+from .common import _ALIASES, _config_provider, atomic_write, bills, cache_dir, parse_ts, primary_id, read_json, recorded_id, reserves, tz
 from .config import ADMIN_KEYS, Config, child_environment, current, has_admin_key  # noqa: F401 — embedded.py takes ADMIN_KEYS from here
 from .whose import changeable, other_agent, refused
 
@@ -273,6 +273,12 @@ def known(cfg: Config | None = None) -> list[tuple[str, dict]]:
     """(id, entry) of the providers in use, the main one first; a provider that has left the settings is not shown."""
     found = _read()
     return [(pid, found[pid]) for pid in _asked(cfg or current()) if pid in found]
+
+
+def names(cfg: Config | None = None) -> dict:
+    """{id on the page: the names Hermes may write it by}. The log has the one of config.yaml, which can be any other name of the provider."""
+    return {pid: list(dict.fromkeys([*known_as, pid, *(name for name, means in _ALIASES.items() if means == pid)]))
+            for pid, known_as in _asked(cfg or current()).items()}
 
 
 def _now_state(entry: dict) -> str:
