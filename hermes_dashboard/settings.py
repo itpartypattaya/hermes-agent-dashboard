@@ -1102,11 +1102,11 @@ class Handler(BaseHTTPRequestHandler):
         return cand if cand in allowed else self.state.cfg.default_lang
 
     def _host_info(self) -> dict:
-        from . import sysinfo
-        gw = sysinfo.gateway_state()
+        from . import gen_channels, sysinfo
+        gw = gen_channels.gateway(sysinfo.gateway_state(), gen_channels.collect())
         sha, commit = sysinfo.git_head()
         return {"dot": sysinfo.gateway_look(gw)[1],
-                "gwt": _("running") if gw == "active" else gw,
+                "gwt": _("running") if gw == "active" else sysinfo.state_label(gw),
                 "sync": sysinfo.last_sync(), "sha": sha, "commit": commit}
 
     def _https_request(self) -> bool:

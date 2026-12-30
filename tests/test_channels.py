@@ -9,6 +9,7 @@ import io
 import json
 import re
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_honest_numbers import DAY, HOUR, HomeCase, text  # noqa: E402
 
-from hermes_dashboard import build, i18n, sysinfo  # noqa: E402
+from hermes_dashboard import build, i18n, settings, sysinfo  # noqa: E402
 
 PRIVATE = "cannot reach http://10.9.8.7:8443 as aunt-petunia"
 PID, STARTED = 4242, 1000
@@ -206,6 +207,51 @@ class WhereNobodyCanAskSystemd(ChannelCase):
         self.state({"telegram": self.channel()}, ago=600)
         tile, _html = self.page(gateway="unknown")
         self.assertIn("unknown", text(tile))
+
+
+class SystemdThatKnowsNoSuchUnit(ChannelCase):
+    """A gateway in Docker, under a user manager or in a terminal. `systemctl is-active` says "inactive" of a unit that is not there."""
+
+    def test_the_gateway_is_running(self):
+        self.state({"telegram": self.channel(), "line": self.channel("fatal")})
+        tile, html = self.page(gateway="inactive")
+        self.assertIn("running", text(tile))
+        self.assertIn("not connected: LINE", text(tile))
+        self.assertNotIn("Gateway is not running", self.attention(html))
+
+    def test_without_a_fresh_word_of_its_own_it_is_stopped(self):
+        good = {"telegram": self.channel()}
+        for name, make in {"old": lambda: self.state(good, ago=600), "stopped": lambda: self.state(good, gateway_state="stopped"),
+                           "ended": lambda: self.state(good, exit_reason="loop_liveness_watchdog"),
+                           "no file": lambda: (self.home / "gateway_state.json").unlink()}.items():
+            make()
+            tile, html = self.page(gateway="inactive")
+            self.assertIn("stopped", text(tile), name)
+            self.assertIn("Gateway is not running", self.attention(html), name)
+
+    def test_a_service_stopped_a_moment_ago(self):
+        """Hermes leaves "running" in its file when a signal ends it, `systemctl stop` too (gateway/run_shutdown.py)."""
+        self.state({"telegram": self.channel()}, ago=5)
+        real = sysinfo.gateway_state
+
+        def systemd(since: str):
+            def run(cmd, timeout=10):
+                return "" if cmd[0] != "systemctl" else "inactive\n" if cmd[1] == "is-active" else f"InactiveEnterTimestampMonotonic={since}\n"
+            with mock.patch.object(sysinfo, "_run", run):
+                return self.page(gateway=real())
+        for ago in (5, 100):
+            tile, html = systemd(str(int((time.monotonic() - ago) * 1e6)))
+            self.assertIn("stopping", text(tile), ago)
+            self.assertIn("Gateway is not running", self.attention(html), ago)
+        for name, since in {"a unit nobody knows": "0", "an old unit, and Docker since": str(int((time.monotonic() - 4000) * 1e6)), "an old systemd": ""}.items():
+            self.assertIn("running", text(systemd(since)[0]), name)
+
+    def test_the_settings_page_says_the_same(self):
+        self.state({"telegram": self.channel()})
+        for said, shown in (("inactive", "running"), ("failed", "crashed")):
+            with mock.patch.object(sysinfo, "gateway_state", return_value=said):
+                self.assertEqual(settings.Handler._host_info(None)["gwt"], shown)
+
 
 
 if __name__ == "__main__":

@@ -92,7 +92,7 @@ flowchart LR
     build --> pages -- "TLS + 密码" --> you
 ```
 
-1. **由 cron 启动构建。** 它是一个短小的程序，而不是常驻服务：通常几秒钟就运行完并退出。
+1. **由 cron 启动构建。** 它是一个短小的程序，而不是常驻服务：通常几秒钟就运行完并退出。只有在很大的 `state.db` 上的首次构建需要更久：它会把所有消息读取一遍。
 2. **构建读取已有的数据。** 智能体的数据库以只读方式打开；不会向智能体发出任何请求，它也不知道仪表盘的存在。
    如果你配置了采集器，它们会获取账单和配额，并把最近一次的结果保存在 `cache/` 中。
 3. **每张卡片独立计算。** 某一张出错时，页面照常生成，只是少了这张卡片，原因会写入日志。
@@ -222,7 +222,7 @@ EOF
 * **卸载**：去掉 cron 行、服务和 nginx 配置块，然后删除 `~/.hermes/hermes-agent-dashboard`、`~/.hermes/dashboard`、页面所在的文件夹，以及
   `~/.hermes/cache/` 中的 `dashboard-*`、`config-map.*`、`provider-status.json` 和 `anthropic_cost.json`。
 
-**环境要求。** 一台 Linux 主机（主机卡片读取 systemd、`/proc` 和 `crontab -l`；在其他系统上页面仍可构建，这些卡片显示 `—`），
+**环境要求。** 一台 Linux 主机（主机卡片读取 systemd、`/proc`、`crontab -l`、`/etc/crontab` 和 `/etc/cron.d`；在其他系统上页面仍可构建，这些卡片显示 `—`），
 以及 Python ≥ 3.9，仅需标准库（CI 在 3.9、3.11 和 3.13 上运行测试）。无需 `pip install` 任何东西。
 
 **可选功能及其所需条件。** 以下功能在失败时都不影响整体：缺少前提条件时，该部分会被跳过或读取之前的缓存，页面其余部分照常构建，
@@ -237,7 +237,7 @@ EOF
 | **Memory map** 标签页 | holographic 记忆插件，其 `memory_map.py` 导出程序位于 `memory_map.plugin_dir`，并设置 `views.memory_map: true`。导出程序在独立进程中运行并有超时限制；可以展示什么由插件决定，标签页只负责绘制。导出失败时，标签页会如实说明，绝不显示数字。在 Hermes 内无需任何设置：只要有 Holographic 0.61.0 或更高版本即可（见[在 Hermes 内](#在-hermes-内)）。 |
 | **配置说明**（Config 视图的文字列） | 每种语言一个手写 JSON，路径为 `paths.config_descriptions.<lang>`；格式见 `examples/config-descriptions.en.json`。 |
 | **周环比** | 无需任何东西，但需要历史数据：构建每天向 `paths.history_csv` 追加一行，因此一周后才会出现对比。 |
-| 成本页的**全部时间** | 无需任何东西：每次构建都会把会话的计数（模型、token、金额、聊天、工具名称、回答的时间；绝不包含任何文字内容）从 `state.db` 复制到 `cache/dashboard-usage.db`。Hermes 之后删除的内容（由 `sessions.auto_prune` 自动删除或手动删除）仍保留在合计中；首次构建之前已删除的则无法找回。该文件包含聊天名称，只有其所有者可读。若想在这里也忘掉已删除的聊天，删除该文件即可：下一次构建会从 Hermes 仍有的数据重新开始。 |
+| 成本页的**全部时间** | 无需任何东西：每次构建都会把会话的计数（模型、token、金额、聊天、工具名称、消息的时间和角色；绝不包含任何文字内容）从 `state.db` 复制到 `cache/dashboard-usage.db`。Hermes 之后删除的内容（由 `sessions.auto_prune` 自动删除或手动删除）仍保留在合计中；首次构建之前已删除的则无法找回。该文件包含聊天名称，只有其所有者可读。若想在这里也忘掉已删除的聊天，删除该文件即可：下一次构建会从 Hermes 仍有的数据重新开始。 |
 | **以前的备用模型** | 无需任何东西：每次构建都会在同一个文件中记下 `fallback_providers` 指定的模型，首次记录之前的日子则取自 Hermes 保存在 `backups/config/` 中的五份 `config.yaml` 副本。更早被替换的备用模型归入“其他模型”，卡片上会写明。 |
 | **全部时间内的订阅费用** | 第一次付款的日期：`providers.primary.subscription_since`，在设置页面上是“订阅开始日期”。 |
 | **配额预测** | 订阅配额卡片以及历史数据：每次新读数都会追加到 `cache/dashboard-quota-history.csv`。当前窗口的读数覆盖足够长的时间之前（短窗口至少一小时，每周窗口至少一天），不会给出预测。 |
@@ -264,9 +264,9 @@ EOF
 | 配额及其预测、余额 | `hermes usage --json`，保存在 `cache/provider-status.json`；以及仪表盘保存配额读数的 CSV |
 | 密钥是否有效、暂停到何时 | `hermes auth list`：只取状态和时间，密钥名称会被丢弃 |
 | 智能体能回忆起的事实 | 记忆地图的导出（标签页开启时） |
-| cron 时间轴、任务状态、看门狗、空运行节省 | `cron/jobs.json` + `crontab -l` |
+| cron 时间轴、任务状态、看门狗、空运行节省 | `cron/jobs.json` + `crontab -l`、`/etc/crontab`、`/etc/cron.d` |
 | 能力地图：模型、视觉/STT/TTS、MCP 服务器、插件、渠道、网络、技能 | `config.yaml`、`plugins/`、`skills/`；最近 30 天用过什么：`state.db` 中的调用和消息，以及 `skills/.usage.json`。从不打开 `.env` 和 `auth.json` |
-| Gateway 状态、运行时长、负载、磁盘、内存 | systemd 和 `/proc`；没有 systemd 时，只要 Gateway 仍在更新 `gateway_state.json` 就算在运行 |
+| Gateway 状态、运行时长、负载、磁盘、内存 | systemd 和 `/proc`；没有 systemd，或其中没有运行这个服务时（Docker、用户服务、终端），只要 Gateway 仍在更新 `gateway_state.json` 就算在运行 |
 | 渠道 | `gateway_state.json`，Gateway 每分钟更新一次：名称、状态和起始时间；超过两分钟的文件不予采信。渠道已放弃重连或无法启动时立即报警；其余情况要等 Hermes 自己认为中断过久：`agent.reconnect_attention_after` 秒之后，默认两小时 |
 | 最近的同步和部署 | 自动同步日志和 `git log` |
 | 真实 $ | 账单导出 CSV 或服务商的 Cost API，缓存在 `cache/` 下。服务商只提供三十天；对于“全部时间”，仪表盘会保存每个有账单的日子，没有账单的日子则估算 |
@@ -384,7 +384,7 @@ Hermes 的另外六种语言可按需开启：德语（`de`）、法语（`fr`�
 
 ### 其他说明
 
-* 通过 cron 重新生成（`examples/crontab`）。构建只需几秒，并以原子方式写入，因此读者绝不会看到半张页面。
+* 通过 cron 重新生成（`examples/crontab`）。构建只需几秒（在很大的 `state.db` 上首次构建更久），并以原子方式写入，因此读者绝不会看到半张页面。
 * 页面在设计上是私有的：`noindex`、无页面框架、无密钥，只有汇总数据；**但记忆地图标签页除外**，开启后它会显示智能体所记关于他人的事实文本。
   请通过 HTTPS（TLS）提供页面，并用 basic-auth 保护（`examples/nginx.conf`）；开启记忆地图时，这是必要条件，而不是锦上添花。
 * **默认仍保留一个外部请求：** 字体来自 `fonts.googleapis.com`，因此每次浏览都会让 Google 得知 IP 和时间。如果不希望任何人知道你在看这个仪表盘，

@@ -21,7 +21,7 @@ from datetime import date, datetime, timedelta
 from . import gen_chats, periods, provider_status, quota_history, usage_history
 from .common import (
     _host, active, chain_known_since, connect_ro, cost_age_days, duration, esc, eff_bar, fmt_tok, fmt_usd, free_cond, home,
-    forced_fallback_of, former_reserves, is_free_row, local_day, metrics, num, parse_ts, primary, primary_cond, primary_model, provider_cond,
+    forced_fallback_of, former_reserves, is_free_row, local_day, message_lines, metrics, num, parse_ts, primary, primary_cond, primary_model, provider_cond,
     price_of, prices, provider_name, read_json, recall, recorded_id,
     kept_columns, remain_color, reserves, reserves_stated, sec, sessions_from,
     simple_bar, sql_str, today, tz, ubar, unlisted, usage_from, yaml_get,
@@ -75,8 +75,7 @@ def session_counts(db, days: int, cond: str) -> dict:
 
 
 def tool_calls(db, days: int) -> dict[str, int]:
-    """Calls by the name of the tool. One pass for all periods: `messages` holds whole files, and reading it costs a second on a
-    large agent."""
+    """Calls by the name of the tool. One pass for all periods."""
     def count() -> dict:
         found: dict = {d: {} for d in periods.PERIODS}
         windows = [d for d in periods.PERIODS if d]
@@ -87,9 +86,9 @@ def tool_calls(db, days: int) -> dict[str, int]:
                 for d, n in zip([0] + windows, tuple(r)[1:]):
                     if n:
                         found[d][r[0]] = found[d].get(r[0], 0) + n
-        add("messages WHERE tool_name IS NOT NULL AND tool_name != ''", "timestamp", "1")
+        add(f"{message_lines()} WHERE tool_name IS NOT NULL AND tool_name != ''", "timestamp", "1")
         if kept_columns(db, "kept_tools"):
-            add("kept.kept_tools k WHERE NOT EXISTS (SELECT 1 FROM main.messages m WHERE m.session_id = k.session_id)", "at", "calls")
+            add(f"kept.kept_tools k WHERE NOT EXISTS (SELECT 1 FROM {message_lines()} m WHERE m.session_id = k.session_id)", "at", "calls")
         return found
     return recall(("tools",), count)[days]
 

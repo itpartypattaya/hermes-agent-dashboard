@@ -24,7 +24,7 @@ import time
 from datetime import datetime, timedelta
 
 from . import gen_usage
-from .common import connect_ro, esc, percent, tz
+from .common import connect_ro, esc, message_lines, percent, tz
 from .i18n import _, date_fmt, pl
 from .strip import day_strip
 
@@ -214,8 +214,8 @@ def collect(now: float | None = None) -> list[dict] | None:
                 return None
             call_id = "tool_call_id" if "tool_call_id" in cols else "NULL"
             for rowid, session, cid, tool, ts, content in db.execute(
-                    f"SELECT id, session_id, {call_id}, tool_name, timestamp, content FROM messages "
-                    "WHERE role='tool' AND coalesce(tool_name,'') <> '' AND timestamp >= ? ORDER BY id",
+                    f"SELECT id, session_id, {call_id}, tool_name, timestamp, content FROM messages WHERE id IN (SELECT id "
+                    f"FROM {message_lines()} WHERE role='tool' AND coalesce(tool_name,'') <> '' AND timestamp >= ?) ORDER BY id",
                     (now - WINDOW_DAYS * DAY,)):
                 # after compaction one call lives in several copies, also across sessions, and some
                 # of them are stubs. A short id ("call_0") is a counter that starts anew in every session,

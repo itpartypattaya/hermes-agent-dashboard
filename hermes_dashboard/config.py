@@ -283,6 +283,8 @@ class Config:
         self.nonce = ""                     # and the word its scripts carry
         self.defaults: dict | None = None   # and what Hermes does when config.yaml says nothing, see build.main()
         self.memo: dict = {}                # see common.recall()
+        self.building = False               # a build answers a question once, though the agent goes on writing
+        self.lines = False                  # usage_history has copied the lines of the messages in this build, see common.message_lines()
         providers = self.raw["providers"]
         for key in ("paid", "prices", "free"):
             given = providers[key]

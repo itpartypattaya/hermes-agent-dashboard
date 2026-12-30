@@ -33,6 +33,8 @@ else may import them without a check.
 - `common.py`: paths, time, the database, and **who paid**: `primary_cond()`, `paid()`, `free_cond()`, `fallback()` are the only place where a request
   is called the main model, a paid reserve or free. A card that counts by itself will disagree with the one beside it.
 - `gen_<name>.py`: one card or section. `usage_history.py`, `quota_history.py`, `history.py`: what is kept after Hermes deletes it.
+  `usage_history.py` also keeps `kept_lines`, who wrote every message, when and with which tool: a question about these goes to `message_lines()` in
+  `common.py`, not to `messages`, where SQLite reads gigabytes of text to answer it. A build asks each question once (`recall()`), though the agent goes on writing.
 - `provider_status.py`, `gen_memory_map.py`: the only questions to the command `hermes`.
 - The defaults of Hermes, for the Config page inside it: `plugin_api.py` reads `DEFAULT_CONFIG` of `hermes_cli.config`, a module Hermes publishes for plugins, and
   hands it to the build on the standard input (`--defaults`, `cfg.defaults`). The build itself imports nothing of the core.

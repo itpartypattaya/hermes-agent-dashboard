@@ -23,6 +23,19 @@ the folder of the agent, leave `paths.venv_python` empty, set `paths.hermes_cli`
   only a copy of a failure in a second log is still left out.
 - Inside Hermes, Config is printed whole: sections and groups that are folded on the screen were missing on paper.
 
+**What a tester found on a server with Hermes in Docker, cron on the host and a database of 2.9 GB.**
+
+- **A gateway in Docker is no longer shown as stopped.** systemd says "inactive" of a unit it has never heard of. The gateway counts as running while it stamps
+  `gateway_state.json`, also under a user service or in a terminal; without a fresh stamp the word of systemd stands, and so it does for a unit that was stopped a
+  moment ago. The settings page says the same.
+- **Jobs in `/etc/cron.d` and `/etc/crontab` are read as well**, for the rhythm of the build, the time of the sync and the timeline. The rhythm is understood in other
+  spellings too (`0,30 * * * *`, `7-59/20 * * * *`, `@hourly`). A build that rests at night or at weekends is no longer said to run "every 30 min", and its
+  page calls itself out of date after a day of rest, not after an hour and a half.
+- **The capability map says when it is out of date**, like the main page.
+- **A build on a large database takes seconds again.** An agent at work made the build forget what it had counted, and the whole journal was read anew for every card
+  of every language. Now a question is asked once in a build, and the times and tools of the messages are kept in `cache/dashboard-usage.db` (about 12 MB for
+  100,000 messages), so the text of an old message is read once. On a test database of 1.8 GB with an agent writing into it: 189 seconds before, 5 now, 15 for the first build.
+
 ## v0.21.1 — 2026-12-28
 
 **The admin key of Anthropic stays where it belongs.** Found by the review of the Hermes plugin catalog and the reviews after it; no leak has been seen.

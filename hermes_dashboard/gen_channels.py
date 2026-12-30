@@ -48,6 +48,14 @@ def collect(now: float | None = None):
     return out
 
 
+def gateway(said: str, channels) -> str:
+    """The state of the gateway: `said` by systemd, `channels` from collect(). To systemd a unit it has never heard of is as "inactive" as one
+    that was stopped, and a gateway in Docker, under a user manager or in a terminal has none here. Its own fresh file knows better. The
+    other words of systemd stand: a gateway that was killed or stopped by a signal leaves a file that looks alive for two minutes, see
+    sysinfo.gateway_state()."""
+    return "active" if said in ("", "unknown", "inactive") and isinstance(channels, list) else said
+
+
 def _of_another_run(channel: dict, doc: dict) -> bool:
     """Where the system does not tell when a process began, Hermes writes null, and only the number is left to compare."""
     pid, began, its = channel.get("writer_pid"), channel.get("writer_start_time"), doc.get("start_time")

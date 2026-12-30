@@ -96,7 +96,7 @@ flowchart LR
     build --> pages -- "TLS + password" --> you
 ```
 
-1. **Cron starts the build.** It is a short program, not a service: it usually takes seconds and exits.
+1. **Cron starts the build.** It is a short program, not a service: it usually takes seconds and exits. Only the first build on a large `state.db` takes longer: it reads every message once.
 2. **The build reads what is already there.** The agent's databases are opened read-only; the agent is not asked
    anything and does not know about the dashboard. Collectors fetch the bill and the quota, if you set them up, and
    keep the last answer in `cache/`.
@@ -251,7 +251,7 @@ Then wire it up:
   `~/.hermes/dashboard`, the folder of the pages and, in `~/.hermes/cache/`, `dashboard-*`, `config-map.*`, `provider-status.json` and
   `anthropic_cost.json`.
 
-**Requirements.** A Linux host (host tiles read systemd, `/proc` and `crontab -l`; on
+**Requirements.** A Linux host (host tiles read systemd, `/proc`, `crontab -l`, `/etc/crontab` and `/etc/cron.d`; on
 anything else the pages still build and those tiles show `—`) and a stdlib-only
 Python ≥ 3.9 (CI runs the tests on 3.9, 3.11 and 3.13). Nothing to `pip install`.
 
@@ -268,7 +268,7 @@ the page builds, and stderr says why.
 | **Memory map** tab | the holographic memory plugin with its `memory_map.py` exporter at `memory_map.plugin_dir`, and `views.memory_map: true`. The exporter runs in its own process with a timeout; the plugin decides what may be shown, the tab only draws it. A failed export leaves the tab saying so, never numbers. Inside Hermes there is nothing to set: Holographic 0.61.0 or later is enough ([Inside Hermes](#inside-hermes)). |
 | **Config descriptions** (the prose column of the Config view) | a hand-written JSON per language at `paths.config_descriptions.<lang>` — format in `examples/config-descriptions.en.json`. |
 | **Week-over-week deltas** | nothing, but they need history: the build appends one row per day to `paths.history_csv`, so deltas appear after the first week. |
-| **All time** on the Cost tab | nothing: every build copies the counters of the conversations (model, tokens, money, chat, names of tools, times of the answers; never a word of the text) from `state.db` into `cache/dashboard-usage.db`. What Hermes deletes later, by `sessions.auto_prune` or by hand, stays in the totals; what it had deleted before the first build is gone. The file holds the names of chats and is readable by its owner only. To forget a deleted chat here too, delete the file: the next build starts it anew from what Hermes still has. |
+| **All time** on the Cost tab | nothing: every build copies the counters of the conversations (model, tokens, money, chat, names of tools, times and roles of the messages; never a word of the text) from `state.db` into `cache/dashboard-usage.db`. What Hermes deletes later, by `sessions.auto_prune` or by hand, stays in the totals; what it had deleted before the first build is gone. The file holds the names of chats and is readable by its owner only. To forget a deleted chat here too, delete the file: the next build starts it anew from what Hermes still has. |
 | **Former reserves** | nothing: every build notes which models `fallback_providers` names, in the same file, and takes the days before the first note from the five copies of `config.yaml` Hermes keeps in `backups/config/`. A reserve replaced earlier than that is under "Other models", and the card says so. |
 | **Subscription over all time** | the day of the first payment: `providers.primary.subscription_since`, on the settings page "Subscribed since". |
 | **Quota forecast** | the subscription quota card, and history: every new reading goes to `cache/dashboard-quota-history.csv`. The forecast stays silent until the readings of the current window cover enough time (from an hour for a short window to a day for a weekly one). |
@@ -295,9 +295,9 @@ the page builds, and stderr says why.
 | quota and its forecast, balances | `hermes usage --json`, kept in `cache/provider-status.json`, and a CSV of the quota readings the dashboard keeps |
 | whether a key works, and until when it rests | `hermes auth list`: states and times only, the names of the keys are dropped |
 | facts the agent can recall | the memory map's export (when the tab is on) |
-| cron timeline, job status, watchdogs, no-op economy | `cron/jobs.json` + `crontab -l` |
+| cron timeline, job status, watchdogs, no-op economy | `cron/jobs.json` + `crontab -l`, `/etc/crontab`, `/etc/cron.d` |
 | capability map: models, vision/STT/TTS, MCP servers, plugins, channels, web, skills | `config.yaml`, `plugins/`, `skills/`; what was used in the last 30 days: the calls and messages in `state.db` and `skills/.usage.json`. `.env` and `auth.json` are never opened |
-| gateway state, uptime, load, disk, RAM | systemd and `/proc`; where there is no systemd to ask, the gateway counts as running while it stamps `gateway_state.json` |
+| gateway state, uptime, load, disk, RAM | systemd and `/proc`; where systemd has no such unit running or is not there at all (Docker, a user service, a terminal), the gateway counts as running while it stamps `gateway_state.json` |
 | channels | `gateway_state.json`, which the gateway stamps every minute: names, states and since when; older than two minutes it is not believed. An alarm is raised when a channel has given up or could not start, at once, and when Hermes itself calls an outage long: after `agent.reconnect_attention_after` seconds, two hours unless you change it |
 | last sync and deploy | the autosync log and `git log` |
 | real $ | a billing export CSV or a provider Cost API, cached under `cache/`. The provider gives out thirty days; for all time the dashboard keeps each billed day, and estimates the days without a bill |
@@ -442,7 +442,7 @@ Nor can it protect itself when the dashboard or its `dashboard.json` lies there 
 
 ### The rest
 
-* Regenerate from cron (`examples/crontab`). A build takes seconds and writes atomically,
+* Regenerate from cron (`examples/crontab`). A build takes seconds, the first one on a large `state.db` longer, and writes atomically,
   so a reader never catches half a page.
 * The pages are private by design: `noindex`, no page runtime, no secrets — only aggregates,
   **except the memory map tab** when it is on: it shows the texts of the agent's facts about
