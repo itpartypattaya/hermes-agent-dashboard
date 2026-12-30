@@ -49,6 +49,9 @@ AGG_SQL = """
            count(*) n, coalesce(sum(included),0) included, coalesce(sum(own_server(base_url)),0) own,
            coalesce(sum(CASE WHEN cost_usd IS NULL AND NOT included AND NOT own_server(base_url)
                              THEN api_call_count END),0) no_price,
+           -- and of these the ones no tariff can price either: the answer named no tokens
+           coalesce(sum(CASE WHEN cost_usd IS NULL AND NOT included AND NOT own_server(base_url) AND NOT coalesce(input_tokens,0)
+                                  AND NOT coalesce(output_tokens,0) AND NOT coalesce(cache_read_tokens,0) THEN api_call_count END),0) no_tokens,
            coalesce(max(base_url),'') url, max(last_seen) last
     FROM {source}
     WHERE ({cond}) AND {active} AND {since} >= strftime('%s','now',?)
@@ -320,11 +323,9 @@ def spent(db, pid: str, days: int) -> dict:
         out["calls"] += sum(a["calls"] for a in found)
         return found
 
-    def add(kind: str, usd: float | None, rows: list[dict]) -> None:
-        nothing = kind == "paid" and not usd and not any(a["in_tok"] or a["out_tok"] or a["cache"] for a in rows)
-        if nothing:                 # an answer that named no tokens: a tariff makes no price of it
-            out["no_price"] += sum(a["calls"] for a in rows)
-        elif usd is not None:
+    def add(usd: float | None, rows: list[dict], p: dict | None) -> None:
+        out["no_price"] += sum(a["no_tokens" if has_tariff(p or {}) else "no_price"] for a in rows)
+        if usd or usd is not None and any(a["in_tok"] or a["out_tok"] or a["cache"] for a in rows):       # else "$0.00" for what nobody knows
             out["usd"] = (out["usd"] or 0) + usd
 
     # nobody pays for these by the token, whatever price Hermes knows for the model
@@ -340,18 +341,16 @@ def spent(db, pid: str, days: int) -> dict:
             out["plan"] += sum(a["calls"] for a in rows) if prim["billing"] == "subscription" else 0
             continue
         if rows:
-            add(*settle(rows, p), rows)
+            add(settle(rows, p)[1], rows, p)
         out["plan"] += sum(a["calls"] for a in rows if judge(a, p)[0] == "subscription")
-        out["no_price"] += 0 if p and has_tariff(p) else sum(a["no_price"] for a in rows)
     for a in rows_of("1", ("model", "included", "endpoint")):           # models no entry names
         price = price_of(pid, a["url"], model=a["model"])
         if stated and not price and not on_free_key(pid, a["model"], a["url"]):
             out["no_price"] += a["calls"]                   # as in the table of models: nobody has said whether these cost money
             continue
         kind, usd = judge(a, price)
-        add(kind, usd, [a])
+        add(usd, [a], price)
         out["plan"] += a["calls"] if kind == "subscription" else 0
-        out["no_price"] += 0 if has_tariff(price or {}) else a["no_price"]
     # a bill is of the whole account, so there is nothing to add to it
     bill = next((b for b in (invoice(db, p, days) for _cond, p in entries if p) if b), None)
     return {**out, "usd": bill["usd"], "real": True, "no_price": 0} if bill else out

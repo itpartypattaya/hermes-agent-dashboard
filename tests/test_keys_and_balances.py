@@ -150,6 +150,18 @@ class WhatWasSpent(BalanceCase):
         self.assertNotIn("$0", row)
         self.assertIn("no price", row)
 
+    def test_answers_without_tokens_beside_those_with(self):
+        """A tariff prices the tokens; an answer that named none is not in the money, whatever stands next to it."""
+        self.answer("gemini", "gemini-9-pro", i=1_000_000, o=0)
+        self.answer("gemini", "gemini-9-pro", i=0, o=0, calls=4)
+        for providers in ({"paid": [{"id": "gemini", "in_per_m": 2, "out_per_m": 5}]},
+                          {"paid": [{"id": "gemini", "model_like": "%flash"}], "prices": [{"id": "gemini", "in_per_m": 2, "out_per_m": 5}]}):
+            with self.subTest(providers):
+                self.use({"providers": providers})
+                row = self.row("Gemini")
+                self.assertIn("≈ $2.00 in 30 days", row)
+                self.assertIn("Requests without a price, not in the money: 4", row)
+
     def test_an_estimate_of_one_period_beside_the_bill_of_the_other_is_explained(self):
         import json
         (self.home / "cache" / "bill.json").write_text(json.dumps({
