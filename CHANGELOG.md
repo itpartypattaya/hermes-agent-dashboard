@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.23.0 — 2026-12-31
 
 **Speech recognition on the Overview: which model turns speech into text and which one takes over.** Off until `speech.chains` in `dashboard.json` asks for it.
 
