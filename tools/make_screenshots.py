@@ -30,7 +30,9 @@ SHOTS = [
     ("automation", "index", "cron", "", "light", LAPTOP),
     ("capability-map", "connectors", "", "", "dark", LAPTOP),
     ("phone", "index", "", "", "dark", PHONE),
+    ("keys-and-balances", "index", "cost", "#balance", "light", LAPTOP),
 ]
+CARDS = {"keys-and-balances"}       # of these only the element, not the window
 
 
 def build(out: Path) -> None:
@@ -79,7 +81,8 @@ def main(argv=None) -> int:
                     page.locator(anchor).evaluate("e => e.scrollIntoView({block: 'start', behavior: 'instant'})")
                 page.wait_for_timeout(300)
                 target = OUT / ("%s.%s.webp" % (name, lang))
-                Image.open(io.BytesIO(page.screenshot())).convert("RGB").save(target, quality=84, method=6)
+                shot = page.locator(anchor).screenshot() if name in CARDS else page.screenshot()
+                Image.open(io.BytesIO(shot)).convert("RGB").save(target, quality=84, method=6)
                 print(target.relative_to(ROOT), target.stat().st_size // 1024, "KB")
                 ctx.close()
         browser.close()

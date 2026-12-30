@@ -56,6 +56,10 @@ All pictures show the demo agent; the names, chats and sums are invented.
 | **Automation: the day of every cron job** | **Capability map: what the agent can do** |
 | [![Automation view](docs/screenshots/automation.en.webp)](docs/screenshots/automation.en.webp) | [![Capability map, dark theme](docs/screenshots/capability-map.en.webp)](docs/screenshots/capability-map.en.webp) |
 
+**Keys and balances: what every provider cost, what is left where it tells, and when it last refused**
+
+[![The card Keys and balances](docs/screenshots/keys-and-balances.en.webp)](docs/screenshots/keys-and-balances.en.webp)
+
 **The same pages inside Hermes**, in its look:
 
 | Overview | Cost |
