@@ -36,7 +36,7 @@ sys.path.insert(0, str(ROOT))
 
 from hermes_dashboard import common, config, gen_cron, gen_cron_history, gen_models  # noqa: E402
 from hermes_dashboard import (gen_channels, gen_connectors, gen_helpers, gen_log_errors, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_skill_use, gen_tool_failures,  # noqa: E402
-                              gen_turns, gen_usage, i18n, provider_status, setting_notes, skill_files)
+                              gen_turns, gen_usage, i18n, price_list, provider_status, setting_notes, skill_files)
 from hermes_dashboard import build as dashboard_build  # noqa: E402
 
 # Per model call: 1200 prompt tokens of which 1000 came from the prompt cache, 30 completion tokens.
@@ -423,6 +423,26 @@ class WhatHermesSaysAboutItsKeys(unittest.TestCase):
         self.assertEqual([(w["key"], w["remaining_percent"]) for w in doc["windows"]], [("weekly", 7.0), ("api key quota", 75.0)])
         self.assertAlmostEqual(common.parse_ts(doc["windows"][0]["reset_at"]), (at + timedelta(days=3)).timestamp(), delta=2)
         self.assertEqual(doc["details"], ["Credits balance: $7.42"])
+
+    def test_where_the_price_list_lies(self):
+        """price_list reads the file by its name, and looks up the providers under the names the core has for them."""
+        from agent import models_dev, usage_pricing
+        self.assertEqual(models_dev._get_cache_path(), self.home / price_list.FILE)
+        for pid, (listed, site) in price_list.PROVIDERS.items():
+            self.assertEqual(models_dev.PROVIDER_TO_MODELS_DEV.get(pid), listed)
+            self.assertEqual(usage_pricing._MODELS_DEV_DIRECT_HOSTS.get(listed, "openrouter.ai"), site)
+
+    def test_the_words_of_a_refusal(self):
+        """provider_log reads the log: a line the core words otherwise would be a refusal nobody sees."""
+        import inspect
+        from agent import api_error_summary, auxiliary_client, auxiliary_error_policy, chat_completion_helpers, client_lifecycle, turn_recovery
+        from hermes_cli import auth_codex
+        for module, words in ((chat_completion_helpers, "via %s refused for billing/credits "), (turn_recovery, '"API call failed (%s) error_type=%s %s summary=%s"'),
+                              (client_lifecycle, " provider={"), (auxiliary_client, '"Auxiliary %s%s: %s on %s and '), (auxiliary_error_policy, '"payment error"'),
+                              (auxiliary_error_policy, '"auth error"'), (auxiliary_error_policy, '"rate limit"'), (auth_codex, "Codex provider quota exhausted"),
+                              (turn_recovery, 'getLogger("agent.conversation_loop")'), (api_error_summary, 'f"HTTP {status_code}: "')):
+            with self.subTest(words=words):
+                self.assertIn(words, inspect.getsource(module))
 
     def test_the_words_of_a_balance(self):
         """The page translates these lines by their words, so the words have to be in the core."""

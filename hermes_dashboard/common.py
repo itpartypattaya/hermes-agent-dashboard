@@ -610,7 +610,7 @@ def reserves(cfg: Config | None = None) -> tuple[list, list]:
     """(paid, free): the entries of dashboard.json, or else the fallback chain of config.yaml in the same shape.
 
     An entry made from config.yaml has "billing" (usage, subscription, free or local) and stands for every
-    model of its provider; "steps" are the entries of config.yaml it is made of, {"rank", "model", "label"}, each a
+    model of its provider; "steps" are the entries of config.yaml it is made of, {"rank", "model", "label", "url"}, each a
     reserve of its own on the page; "models" narrows it where the provider serves the main model or another entry too,
     "host" where that other one is a different endpoint of one's own: the records call them all "custom".
     """
@@ -626,7 +626,7 @@ def reserves(cfg: Config | None = None) -> tuple[list, list]:
                                                  **({k: price[k] for k in ("in_per_m", "out_per_m")} if price and billing == "usage" else {})})
         if model not in [step["model"] for step in e["steps"]]:
             steps += 1
-            e["steps"].append({"rank": steps, "model": model})
+            e["steps"].append({"rank": steps, "model": model, "url": step["url"]})
     routes = [(main, main_host)] + [key[:2] for key in entries]
     for (pid, host, _billing), e in entries.items():
         e["provider"] = provider_name(e.pop("name"), e.pop("url"))

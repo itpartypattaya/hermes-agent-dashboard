@@ -11,7 +11,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
-from . import provider_status
+from . import price_list, provider_status
 from .common import (active, connect_ro, esc, is_free_row, is_paid_row, paid_label, primary, primary_id,
                      primary_model, provider_name, reserves, reserves_stated, src_in, switched, tz, usage_from)
 from .config import Config
@@ -149,11 +149,21 @@ def state() -> dict:
             "entry": entry, "when": when}
 
 
-def _price(billing: str, per_m: float) -> str:
-    """The last column of the chain: a tariff only where somebody has set one."""
+def _per_million(usd: float) -> str:
+    """$4.00, $0.075: a price below a cent or between two cents is not rounded away."""
+    if not usd:
+        return "—"
+    digits = f"{usd:.4f}".rstrip("0")
+    return number("$" + digits + "0" * max(0, 2 - len(digits.partition(".")[2])))
+
+
+def _price(billing: str, own: tuple, pid: str = "", model: str = "", url: str = "") -> str:
+    """The last column of the chain: the tariff, input and output, the owner's own before that of the list Hermes keeps."""
     if billing == "usage":
-        return number(f"${per_m:.2f}/1M") if per_m else _("usage")
-    return {"subscription": _("subscription"), "free": "$0", "local": _("own server")}.get(billing, _("price unknown"))
+        pair = tuple(float(v or 0) for v in own)
+        pair = pair if any(pair) else price_list.price(pid, model, url)
+        return (esc(" / ".join(map(_per_million, pair))) + f'<small>{esc(_("input / output, per 1M tokens"))}</small>') if pair else esc(_("usage"))
+    return esc({"subscription": _("subscription"), "free": "$0", "local": _("own server")}.get(billing, _("price unknown")))
 
 
 def chain_card(cfg: Config, state: dict) -> str:
@@ -163,7 +173,7 @@ def chain_card(cfg: Config, state: dict) -> str:
 
     said = {"last": _("answered last"), "next": _("next in line")}.get(state.get("when"), _("answering now"))
 
-    def node(key, rank, name, desc, price, extra=""):
+    def node(key, rank, name, desc, price, extra=""):          # `price` is HTML, see _price()
         cls, pip, note = "lnk", "pip off", ""
         if key == state.get("active") and state.get("entry") in (None, "", name):
             cls, pip, note = "lnk act", "pip on", f' · <b>{said}</b>'
@@ -177,18 +187,18 @@ def chain_card(cfg: Config, state: dict) -> str:
         if extra:
             cls += " " + extra
         return (f'<div class="{cls}"><span class="{pip}"></span><div class="w"><div class="r">{esc(rank)}</div>'
-                f'<div class="n">{esc(name)}</div><div class="d">{esc(desc)}{note}</div></div><div class="c">{esc(price)}</div></div>')
+                f'<div class="n">{esc(name)}</div><div class="d">{esc(desc)}{note}</div></div><div class="c">{price}</div></div>')
 
     sub = prim["subscription_usd_month"]
     nodes = node("primary", _("primary · decisions"), f'{prim["label"]} {primary_model()}'.strip(), _("analysis, memory, reasoning cron"),
-                 f"${sub:.0f}/" + _("mo") if sub and prim["billing"] == "subscription"
-                 else _price(prim["billing"], prim["ref_in_per_m"]))
+                 esc(f"${sub:.0f}/" + _("mo")) if sub and prim["billing"] == "subscription"
+                 else _price(prim["billing"], (prim["ref_in_per_m"], prim["ref_out_per_m"]), prim["id"], primary_model(), prim["url"]))
     if state.get("active") == "other":
         nodes += node("other", _("outside the chain"), state.get("other", ""), _("chosen by hand or used before the main model was changed"), "")
     if stated:
         for i, p in enumerate(paid_entries, 1):
             nodes += node(p["id"], _("reserve {n} · paid").format(n=i), str(p.get("label") or p["id"]), _("usage-billed API"),
-                          _price("usage", p["in_per_m"]), "pay")
+                          _price("usage", (p["in_per_m"], p["out_per_m"])), "pay")
         for f in free_entries:
             nodes += node("free", _("reserve · free"), str(f.get("label") or f.get("id")), _("free key · last resort"), "$0")
         order = [name for e in paid_entries + free_entries for name in _names(e)]
@@ -197,7 +207,7 @@ def chain_card(cfg: Config, state: dict) -> str:
         order = [step["label"] for step, _e in steps]
         for step, e in steps:
             nodes += node(e["id"] if e in paid_entries else "free", _("reserve {n}").format(n=step["rank"]), step["label"],
-                          _("takes over when the previous model fails"), _price(e["billing"], e.get("in_per_m") or 0), "pay" if e in paid_entries else "")
+                          _("takes over when the previous model fails"), _price(e["billing"], (e.get("in_per_m"), e.get("out_per_m")), e["id"], step["model"], step["url"] or ""), "pay" if e in paid_entries else "")
     if order:
         algo = _("<b>{p}</b> answers by default. When it is unavailable (429/529/503/connection) the request walks the chain: <b>{c}</b> — a stepwise degradation by cost and quality, the user is never left without an answer. Simple reminders run as <b>script-only cron</b> without an inference call.").format(
             p=esc(prim["label"]), c=esc(" → ".join(order)))

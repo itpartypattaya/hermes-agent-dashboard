@@ -526,7 +526,7 @@ class PriceSettingTests(SetupCase):
         self.assertEqual(self.total(), "≈$4.40", "3.00 for Kimi, 0.80 by Hermes, 0.60 for GLM")
         self.assertIn("Without a price 0", self.analytics)
         self.assertRegex(self.usage, r"Reserve model · Z\.AI glm-5\.2 PAID · usage billing ≈ \$0\.60")
-        self.assertRegex(text(gen_banner.chain_card(self.cfg, {})), r"Kimi kimi-k3 .* \$2\.00/1M .*glm-5\.2 .* \$0\.60/1M")
+        self.assertRegex(text(gen_banner.chain_card(self.cfg, {})), r"Kimi kimi-k3 .* \$2\.00 / \$10\.00 input / output, per 1M tokens .*glm-5\.2 .* \$0\.60 / — input / output")
 
     def test_a_plan_next_to_the_main_model_is_money_too(self):
         """MiniMax serves its plan and its API at one address, and Hermes prices both as the API: only the owner can tell."""
