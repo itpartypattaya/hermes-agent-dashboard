@@ -1977,5 +1977,18 @@
   "≈ is an estimate by the prices Hermes knows, not a bill.": "≈ это оценка по ценам, которые знает Hermes, а не счёт.",
   "What else uses the same key is not here.": "Если тем же ключом пользуется кто-то ещё, здесь этого нет.",
   "no money or credits, or a spending limit is reached": "нет денег или кредитов либо достигнут предел трат",
-  "The card could not be counted; the log of the build says why.": "Карточку не удалось посчитать; причина в логе сборки."
+  "The card could not be counted; the log of the build says why.": "Карточку не удалось посчитать; причина в логе сборки.",
+  "Counted from the log, since {d}.": "Посчитано по журналу, с {d}.",
+  "In the log nothing was recognised since {d}: which model answers is not known.": "В журнале с {d} нет ни одной расшифровки: какая модель отвечает, неизвестно.",
+  "Not recognised by any model: {n}.": "Не распознала ни одна модель: {n}.",
+  "Speech recognition is switched off in config.yaml.": "Распознавание речи выключено в config.yaml.",
+  "The chain in config.yaml is empty.": "Цепочка в config.yaml пуста.",
+  "The order is written in the settings of the dashboard, not read from the agent.": "Порядок записан в настройках дашборда, а не прочитан у агента.",
+  "There is no reserve: when this model fails, the speech stays without a text.": "Запасной нет: если эта модель не сработает, речь останется без текста.",
+  "Who answers is not known: the log could not be read.": "Кто отвечает, неизвестно: журнал не прочитался.",
+  "goes first": "идёт первой",
+  "recognised": "распознано",
+  "refused {t}": "отказала {t}",
+  "the files of the model are missing": "нет файлов модели",
+  "who turns speech into text · on failure — the next one": "кто превращает речь в текст · при отказе — следующая"
 }

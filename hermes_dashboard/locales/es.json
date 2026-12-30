@@ -1934,5 +1934,18 @@
   "≈ is an estimate by the prices Hermes knows, not a bill.": "≈ es una estimación con los precios que Hermes conoce, no una factura.",
   "What else uses the same key is not here.": "Lo que use la misma clave fuera de Hermes no está aquí.",
   "no money or credits, or a spending limit is reached": "sin dinero ni créditos, o se alcanzó un límite de gasto",
-  "The card could not be counted; the log of the build says why.": "No se pudo calcular esta tarjeta; el registro de la compilación dice por qué."
+  "The card could not be counted; the log of the build says why.": "No se pudo calcular esta tarjeta; el registro de la compilación dice por qué.",
+  "Counted from the log, since {d}.": "Contado a partir del registro, desde el {d}.",
+  "In the log nothing was recognised since {d}: which model answers is not known.": "En el registro no se ha reconocido nada desde el {d}: no se sabe qué modelo responde.",
+  "Not recognised by any model: {n}.": "No reconocido por ningún modelo: {n}.",
+  "Speech recognition is switched off in config.yaml.": "El reconocimiento de voz está desactivado en config.yaml.",
+  "The chain in config.yaml is empty.": "La cadena de config.yaml está vacía.",
+  "The order is written in the settings of the dashboard, not read from the agent.": "El orden está escrito en los ajustes del panel, no se lee del agente.",
+  "There is no reserve: when this model fails, the speech stays without a text.": "No hay reserva: si este modelo falla, la voz se queda sin texto.",
+  "Who answers is not known: the log could not be read.": "No se sabe quién responde: no se pudo leer el registro.",
+  "goes first": "va primero",
+  "recognised": "reconocidos",
+  "refused {t}": "rechazó {t}",
+  "the files of the model are missing": "faltan los archivos del modelo",
+  "who turns speech into text · on failure — the next one": "quién convierte la voz en texto · si falla, el siguiente"
 }

@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import (embedded, gen_advice, gen_approvals, gen_attention, gen_banner, gen_channels, gen_connectors, gen_cron, gen_cron_history,
                gen_events, gen_helpers, gen_log_errors, gen_memory_map, gen_memory_work, gen_models, gen_prompt, gen_rules, gen_security,
-               gen_settings_file, gen_skill_use, gen_tool_failures, gen_turns, gen_usage, gen_year, history, periods, provider_status, quota_history, render, sysinfo,
+               gen_settings_file, gen_skill_use, gen_speech, gen_tool_failures, gen_turns, gen_usage, gen_year, history, periods, provider_status, quota_history, render, sysinfo,
                usage_history, whose)
 from .common import (active, atomic_write, bills, deliberate_paid, esc, fallback, fill_zone, fmt_tok, home, lost_zone, message_lines,
                      read_text_safe, recorded_id, scalar, sessions_from, usage_from, yaml_get)
@@ -160,7 +160,7 @@ def view_overview(cfg: Config, k: dict, deltas: dict, host: dict, lang: str) -> 
         + facts_tile(cfg, k["FACTS"], host["recall"], host["m"]) +
         f'<div class="kpi"><div class="l">{_("Custom skills")}</div><div class="v">{host["skilln"]}</div><div class="x">{_("skills of this agent")}</div></div>'
         '</div>'
-        + chain_card(cfg, host["chain"])
+        + chain_card(cfg, host["chain"]) + host["speech"]
         + host["events"] + host["security"]
         + f'<div class="printonly">{esc(cfg.get("agent.name"))} · {_("system dashboard")} · {_("Overview")} · {esc(host["now"])}</div>'
         '</section>'
@@ -356,6 +356,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
     quota = _safe("quota-forecast", quota_history.forecast, None)
     prompt = _safe("prompt", gen_prompt.collect, None, detail=False)
     rules = _safe("rules", gen_rules.collect, None, detail=False)
+    speech = _safe("speech", lambda: gen_speech.collect(cfg), [], detail=False)
     memwork = _safe("memory-work", lambda: gen_memory_work.collect(cfg), None, detail=False)
     advice = _safe("advice", lambda: gen_advice.collect(helpers[30], tools, skill_use, turns, quota), None)
     attention = _safe("attention", lambda: gen_attention.collect(gwcls, diskp, ramp, ledger, pending, tools, quota=quota,
@@ -383,6 +384,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
             "sha": sha, "commit": commit,
             "freq": _("every {n} min").format(n=every) if every else (_("when the page is opened") if cfg.data else _("on schedule")),
             "skilln": len(skills), "chain": _safe("chain", gen_banner.state, {}),
+            "speech": _safe("speech-card", lambda: gen_speech.section(cfg, speech, lang), detail=False),
             "events": _safe("events", lambda: gen_events.build(skipped)),
             "security": _safe("security", gen_security.build),
             "recall": recall, "m": m,
