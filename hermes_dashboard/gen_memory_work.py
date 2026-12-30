@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .common import connect_ro, duration, esc, fmt_age, home, metrics, num, parse_ts, read_json, read_text_safe, tz
+from .common import connect_ro, duration, esc, fmt_age, home, message_lines, metrics, num, parse_ts, read_json, read_text_safe, tz
 from .config import current
 from .gen_cron import job_problems, read_jobs
 from .gen_cron_history import never_ran, read_ledger, when
@@ -70,7 +70,7 @@ def _tool_calls(names: tuple[str, ...], since: float) -> list[tuple[str, float]]
     """(tool, time) of every call; a name ending in "_" is a prefix. After compaction a call lives in several
     copies with the time of the original, hence DISTINCT."""
     cond = " OR ".join("substr(tool_name, 1, %d) = ?" % len(n) if n.endswith("_") else "tool_name = ?" for n in names)
-    found = _messages(f"SELECT DISTINCT tool_name, timestamp FROM messages WHERE role='tool' AND timestamp >= ? AND ({cond})", (since, *names))
+    found = _messages(f"SELECT DISTINCT tool_name, timestamp FROM {message_lines()} WHERE role='tool' AND timestamp >= ? AND ({cond})", (since, *names))
     return None if found is None else [(r[0], float(r[1])) for r in found]
 
 
@@ -240,7 +240,8 @@ def _errors(job_id: str, since: float) -> list[float]:
     like = "cron\\_" + job_id.replace("_", "\\_").replace("%", "\\%") + "\\_%"
     admitted = _messages("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_admissions'", ())
     return [float(r[0]) for r in _messages(
-        "SELECT timestamp FROM messages WHERE role='user' AND timestamp >= ? AND instr(content, '{\"dream_error\": \"') > 0 "
+        f"SELECT timestamp FROM messages WHERE id IN (SELECT id FROM {message_lines()} WHERE role='user' AND timestamp >= ?) "
+        "AND instr(content, '{\"dream_error\": \"') > 0 "
         "AND (session_id LIKE ? ESCAPE '\\'" + (
             # Hermes 0.22.1+ names the job only in the admission, see gen_cron.ADMITTED_JOB
             " OR session_id IN (SELECT target_session_id FROM session_admissions WHERE principal_id = 'cron-owner' "

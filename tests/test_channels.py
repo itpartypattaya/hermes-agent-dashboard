@@ -11,6 +11,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_honest_numbers import DAY, HOUR, HomeCase, text  # noqa: E402
 
-from hermes_dashboard import build, i18n, sysinfo  # noqa: E402
+from hermes_dashboard import build, gen_channels, i18n, settings, sysinfo  # noqa: E402
 
 PRIVATE = "cannot reach http://10.9.8.7:8443 as aunt-petunia"
 PID, STARTED = 4242, 1000
@@ -206,6 +207,58 @@ class WhereNobodyCanAskSystemd(ChannelCase):
         self.state({"telegram": self.channel()}, ago=600)
         tile, _html = self.page(gateway="unknown")
         self.assertIn("unknown", text(tile))
+
+
+class SystemdThatKnowsNoSuchUnit(ChannelCase):
+    """A gateway in Docker, under a user manager or in a terminal. `systemctl is-active` says "inactive" of a unit that is not there."""
+
+    def test_the_gateway_is_running(self):
+        self.state({"telegram": self.channel(), "line": self.channel("fatal")})
+        tile, html = self.page(gateway="inactive")
+        self.assertIn("running", text(tile))
+        self.assertIn("not connected: LINE", text(tile))
+        self.assertNotIn("Gateway is not running", self.attention(html))
+
+    def test_without_a_fresh_word_of_its_own_it_is_stopped(self):
+        good = {"telegram": self.channel()}
+        for name, make in {"old": lambda: self.state(good, ago=600), "stopped": lambda: self.state(good, gateway_state="stopped"),
+                           "ended": lambda: self.state(good, exit_reason="loop_liveness_watchdog"),
+                           "no file": lambda: (self.home / "gateway_state.json").unlink()}.items():
+            make()
+            tile, html = self.page(gateway="inactive")
+            self.assertIn("stopped", text(tile), name)
+            self.assertIn("Gateway is not running", self.attention(html), name)
+
+    def test_a_service_stopped_a_moment_ago(self):
+        """Hermes leaves "running" in its file when a signal ends it, `systemctl stop` too (gateway/run_shutdown.py)."""
+        self.state({"telegram": self.channel()}, ago=5)
+
+        def systemd(since, now=90_000.0):
+            def run(cmd, timeout=10):
+                return {("systemctl", "is-active", "--", "hermes-gateway"): "inactive\n",
+                        ("systemctl", "show", "--property=InactiveEnterTimestampMonotonic", "--", "hermes-gateway"):
+                            since if isinstance(since, str) else f"InactiveEnterTimestampMonotonic={int(since * 1e6)}\n"}[tuple(cmd)]
+            with mock.patch.object(sysinfo, "_run", run), mock.patch.object(sysinfo, "time", SimpleNamespace(monotonic=lambda: now)):
+                return gen_channels.gateway(sysinfo.gateway_state(), gen_channels.collect())
+        self.assertEqual([systemd(90_000 - ago) for ago in (5, 179, 180, 40_000)], ["inactive", "inactive", "active", "active"])
+        self.assertEqual(systemd(0), "active", "a unit nobody knows")
+        self.assertEqual(systemd(0, now=60.0), "active", "and that on a machine that has just started")
+        self.assertEqual(systemd(""), "active", "an old systemd")
+
+    def test_the_page_of_a_service_stopped_a_moment_ago(self):
+        self.state({"telegram": self.channel()}, ago=5)
+        with mock.patch.object(sysinfo, "gateway_just_stopped", return_value=True):
+            tile, html = self.page(gateway="inactive")
+        self.assertIn("stopped", text(tile))
+        self.assertNotIn("connected", text(tile))
+        self.assertIn("Gateway is not running", self.attention(html))
+
+    def test_the_settings_page_says_the_same(self):
+        self.state({"telegram": self.channel()})
+        for said, shown in (("inactive", "running"), ("failed", "crashed")):
+            with mock.patch.object(sysinfo, "gateway_state", return_value=said):
+                self.assertEqual(settings.Handler._host_info(None)["gwt"], shown)
+
 
 
 if __name__ == "__main__":

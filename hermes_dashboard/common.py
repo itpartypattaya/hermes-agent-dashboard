@@ -235,10 +235,10 @@ def _stamp() -> tuple:
 
 
 def recall(key: tuple, work, cfg: Config | None = None):
-    """`work()`, kept under `key` while the agent's files stay as they are. Every card of every language asks who the
-    main model is and what it used, and on a large state.db each answer is a scan of the whole usage."""
+    """`work()`, kept under `key` while the agent's files stay as they are, and in a build until its end: an agent at work writes every
+    few seconds, and the same scan of a large state.db would be done anew for every card of every language, each with other numbers."""
     cfg = cfg or current()
-    now = (_stamp(), _bill_file(cfg))
+    now = cfg.memo["stamp"] if cfg.building and cfg.memo else (_stamp(), _bill_file(cfg))
     if cfg.memo.get("stamp") != now:
         cfg.memo = {"stamp": now}
     if key not in cfg.memo:
@@ -857,11 +857,14 @@ def connect_ro():
     db.row_factory = sqlite3.Row
     db.create_function("own_server", 1, own_server)
     kept = cache_dir() / USAGE_FILE
-    if kept.is_file():
+    if not kept.is_file():
+        current().lines = False
+    else:
         try:
             db.execute("ATTACH ? AS kept", (kept.absolute().as_uri() + "?mode=ro",))
             db.execute("SELECT 1 FROM kept.sqlite_master").fetchone()
         except sqlite3.Error:           # damaged: the page shows what Hermes has, and record() says in the log what is wrong
+            current().lines = False
             with contextlib.suppress(sqlite3.Error):
                 db.execute("DETACH kept")
     return db
@@ -872,6 +875,13 @@ def kept_columns(db, table: str) -> set:
     if "kept" not in {r[1] for r in db.execute("PRAGMA database_list")}:
         return set()
     return {r[1] for r in db.execute(f"PRAGMA kept.table_info({table})")}
+
+
+def message_lines() -> str:
+    """The table to ask who wrote a message, when and with which tool: id, session_id, role, tool_name, timestamp. In state.db these
+    stand behind the text, and SQLite walks through all of it to reach them: gigabytes, for every question. usage_history copies them
+    at the beginning of a build; without the copy, state.db is asked. The text itself: `FROM messages WHERE id IN (SELECT id FROM …)`."""
+    return "kept.kept_lines" if current().lines else "messages"
 
 
 def kept_rows(table: str, sql: str) -> list:

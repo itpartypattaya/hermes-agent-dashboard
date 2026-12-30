@@ -62,6 +62,15 @@ class TheAgeOfThePage(HomeCase):
         self.assertRegex(page, r'<div class="stale" id="stale" hidden>')
         self.assertRegex(page, r'<div class="card full attn".*?data-fresh', "the age stands in the first block of the page")
 
+    def test_the_capability_map_grows_old_as_well(self):
+        """It is a file of its own, and a reader may have only that one open."""
+        self.use({"i18n": {"languages": ["en"]}, "views": {"config_map": False}})
+        with mock.patch.object(sysinfo, "crontab_lines", return_value=["*/30 * * * * hermes-agent-dashboard build"]), contextlib.redirect_stderr(io.StringIO()):
+            build.build_all(self.cfg, out_dir=self.home / "public")
+        page = (self.home / "public" / "connectors.html").read_text(encoding="utf-8")
+        self.assertRegex(page, r'<div class="stale" id="stale" hidden>.*?everything below is as of \d{4}-\d\d-\d\d')
+        self.assertRegex(page, r"var built = \d{10}, every = 30")
+
 
     @unittest.skipUnless(shutil.which("node"), "the script of the page needs node to run")
     def test_an_abandoned_page_says_so_itself(self):

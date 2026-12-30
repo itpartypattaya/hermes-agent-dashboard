@@ -23,7 +23,7 @@ from . import (embedded, gen_advice, gen_approvals, gen_attention, gen_banner, g
                gen_events, gen_helpers, gen_log_errors, gen_memory_map, gen_memory_work, gen_models, gen_prompt, gen_rules, gen_security,
                gen_settings_file, gen_skill_use, gen_tool_failures, gen_turns, gen_usage, gen_year, history, periods, provider_status, quota_history, render, sysinfo,
                usage_history, whose)
-from .common import (active, atomic_write, bills, deliberate_paid, esc, fallback, fill_zone, fmt_tok, home, lost_zone,
+from .common import (active, atomic_write, bills, deliberate_paid, esc, fallback, fill_zone, fmt_tok, home, lost_zone, message_lines,
                      read_text_safe, recorded_id, scalar, sessions_from, usage_from, yaml_get)
 from .gen_banner import chain_card, fallback_words
 from .gen_memory import (MEMORY_UNKNOWN, facts_tile, facts_total, holo_store, _memory_dict, facts_caption, memory_facts, pct_txt, s,  # noqa: F401
@@ -52,7 +52,7 @@ def collect_kpis(cfg: Config) -> dict:
         "TOK7_CRON": f"SELECT coalesce(sum(input_tokens),0) FROM {calls} WHERE source='cron' AND {W7}",
         "MSGS": "SELECT count(*) FROM messages",
         "SESS": f"SELECT count(*) FROM {said} WHERE {active()}",
-        "MEMCALLS": "SELECT count(*) FROM messages WHERE tool_name IN ('memory','fact_store','fact_feedback') AND timestamp >= strftime('%s','now','-30 days')",
+        "MEMCALLS": f"SELECT count(*) FROM {message_lines()} WHERE tool_name IN ('memory','fact_store','fact_feedback') AND timestamp >= strftime('%s','now','-30 days')",
     }
     out = {k: scalar(sql, default=None) for k, sql in q.items()}
     out["FACTS"] = facts_total(cfg)
@@ -272,6 +272,10 @@ def _warn_if_open_to_all(out_dir: Path) -> None:
 
 # ── main ──────────────────────────────────────────────────────────────
 
+# what the job of the build is known by; the names alone come last, for another job may only mention the folder
+BUILD_JOBS = ("hermes-agent-dashboard build", "hermes-dashboard build", "dashboard-gen", "hermes-agent-dashboard", "hermes-dashboard")
+
+
 def build_all(cfg: Config, only_lang: str | None = None, out_dir: Path | None = None) -> list[Path]:
     set_current(cfg)
     out_dir = out_dir or cfg.out_dir
@@ -281,7 +285,11 @@ def build_all(cfg: Config, only_lang: str | None = None, out_dir: Path | None = 
     with _BuildLock(out_dir) as lock:
         if not lock.held:
             return []
-        return _build_pages(cfg, only_lang, out_dir)
+        cfg.building, cfg.memo = True, {}
+        try:
+            return _build_pages(cfg, only_lang, out_dir)
+        finally:
+            cfg.building = cfg.lines = False
 
 
 def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
@@ -293,23 +301,22 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
     _safe("collectors", lambda: run_collectors(cfg))
     _safe("quota-history", quota_history.record)
     _safe("usage-history", usage_history.record)
+    cfg.memo = {}               # from here on nothing is asked twice, and what was asked before the bills came in is forgotten
     k = _safe("kpis", lambda: collect_kpis(cfg), defaultdict(lambda: None))   # no number is a dash
     m = _safe("memory", lambda: memory_facts(cfg), MEMORY_UNKNOWN)
     change = _safe("history", lambda: history.update({
         "facts": k.get("FACTS"), "input7d": k.get("TOK7_IN"),
         "fallback7": k.get("FALLBACK7"), "sess7": k.get("SESS7"),
     }), {})
-    gw = _safe("gateway", sysinfo.gateway_state, "")
     channels = _safe("channels", gen_channels.collect, None, detail=False)
-    if gw in ("", "unknown") and isinstance(channels, list):
-        gw = "active"           # no systemd here to ask, but the gateway has stamped its file a moment ago
+    gw = gen_channels.gateway(_safe("gateway", sysinfo.gateway_state, ""), channels)
     sha, commit = ("—", "—") if cfg.data else _safe("git", sysinfo.git_head, ("—", "—"))
     _text, diskp = _safe("disk", sysinfo.disk, ("—", None))
     _text, ramp = _safe("ram", sysinfo.ram, ("—", None))
     gwcls, gwdot = sysinfo.gateway_look(gw)
     if gwcls != "ok":
         channels = ()           # killed a moment ago, it still calls them connected; and that it is down is said already
-    every = _safe("cron-freq", lambda: next(filter(None, map(sysinfo.cron_every_minutes, ("hermes-agent-dashboard", "hermes-dashboard", "dashboard-gen"))), 0), 0)
+    every = _safe("cron-freq", lambda: sysinfo.cron_every_minutes(*BUILD_JOBS) or 0, 0)
     skills = _safe("skills", gen_connectors.own_skills, [])
     # The memory map asks for its snapshot once per build (it is the same in
     # every language) and only when it is on: off, nothing is spawned.
@@ -359,7 +366,7 @@ def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path
             "disk": _safe("disk", sysinfo.disk, ("—", None))[0], "diskp": diskp,
             "ram": _safe("ram", sysinfo.ram, ("—", None))[0], "ramp": ramp,
             "now": _safe("now", sysinfo.now_label, "—"),
-            "built": built,
+            "built": built, "every": every,
             "sync": "—" if cfg.data else _safe("sync", sysinfo.last_sync, "—"),
             "sync_at": _safe("sync-at", lambda: sysinfo.cron_hhmm("autosync"), ""),
             "sha": sha, "commit": commit,

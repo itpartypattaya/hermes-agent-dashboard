@@ -8,10 +8,11 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .common import home, tz
+from .common import home, read_text_safe, tz
 from .config import current
 from .i18n import _, number
 from .whose import other_agent
@@ -36,6 +37,16 @@ def gateway_state() -> str:
     unit = str(current().get("paths.gateway_unit") or "hermes-gateway")
     out = _run(["systemctl", "is-active", "--", unit]).strip()
     return out or "unknown"
+
+
+JUST_STOPPED_S = 180            # a little over gen_channels.STALE_S: by then the file of a gateway that was stopped has grown old
+
+
+def gateway_just_stopped() -> bool:
+    """False for a unit that never ran here or that systemd does not know."""
+    unit = str(current().get("paths.gateway_unit") or "hermes-gateway")
+    at = _run(["systemctl", "show", "--property=InactiveEnterTimestampMonotonic", "--", unit]).strip().rpartition("=")[2]
+    return at.isdecimal() and int(at) > 0 and time.monotonic() - int(at) / 1e6 < JUST_STOPPED_S
 
 
 def gateway_look(state: str) -> tuple[str, str]:
@@ -122,11 +133,28 @@ def git_head() -> tuple[str, str]:
     return sha or "—", (subj[:50] if subj else "—")
 
 
+SYSTEM_CRONTAB, CRON_D = Path("/etc/crontab"), Path("/etc/cron.d")
+SHORT = {"@hourly": "0 * * * *", "@daily": "0 0 * * *", "@midnight": "0 0 * * *", "@weekly": "0 0 * * 0", "@monthly": "0 0 1 * *"}
+_JOB = re.compile(r"(@\w+|(?:[\d*][^\s=]*\s+){2}(?:\S+\s+){2}\S+)\s+(.+)")        # not `MAILTO=…`: a schedule begins with a number or a star
+
+
 def crontab_lines() -> list[str]:
+    """The jobs of the crontab of this user and of the system, each as `minute hour day month weekday command`."""
     if current().data:
         return []               # inside Hermes nothing here depends on the crontab, and it is not ours to read
-    return [l.strip() for l in _run(["crontab", "-l"]).splitlines()
-            if l.strip() and not l.strip().startswith("#")]
+    try:                        # the cron of Debian passes over names with a dot: copies, and what a package manager has put aside
+        files = [SYSTEM_CRONTAB] + sorted(p for p in CRON_D.iterdir() if re.fullmatch(r"[\w-]+", p.name, re.ASCII))
+    except OSError:
+        files = [SYSTEM_CRONTAB]
+    out = []
+    for text, names_user in [(_run(["crontab", "-l"]), False)] + [(read_text_safe(p), True) for p in files]:
+        for m in filter(None, map(_JOB.fullmatch, map(str.strip, text.splitlines()))):
+            when, command = SHORT.get(m[1], m[1]), m[2]
+            if names_user:      # in the files of the system the user stands before the command
+                command = "".join(command.split(None, 1)[1:])
+            if command and not when.startswith("@"):        # @reboot has no hour
+                out.append(f"{when} {command.strip()}")
+    return out
 
 
 def cron_hhmm(substr: str) -> str:
@@ -141,14 +169,27 @@ def cron_hhmm(substr: str) -> str:
     return "—"
 
 
-def cron_every_minutes(substr: str) -> int | None:
-    for line in crontab_lines():
-        parts = line.split(None, 5)
-        if len(parts) < 6 or substr not in parts[5]:
+def cron_every_minutes(*names: str) -> int | None:
+    """Minutes between two runs of a job that works round the clock, the longest where they differ. None: no such job, or it rests at night
+    or on some days, and then "every N minutes" is not true. The job is known by the first of the names any command has: when that one
+    rests, another job with a later name does not speak for it."""
+    jobs = [line.split(None, 5) for line in crontab_lines()]
+    for parts in next(filter(None, ([j for j in jobs if len(j) == 6 and name in j[5]] for name in names)), []):
+        if parts[1:5] != ["*"] * 4:
             continue
-        m = re.fullmatch(r"\*/(\d+)", parts[0])
-        if m and parts[1] == "*":
-            return int(m.group(1))
+        minutes = set()
+        for part in parts[0].split(","):
+            m = re.fullmatch(r"(\d+)|(?:\*|(\d+)-(\d+))(?:/(\d+))?", part)       # a step only after a star or a range, or cron refuses the line
+            if not m or m[4] and not int(m[4]):
+                break
+            first, last = (int(m[1]), int(m[1])) if m[1] else (int(m[2] or 0), int(m[3] or 59))
+            if not first <= last <= 59:
+                break
+            minutes.update(range(first, last + 1, int(m[4] or 1)))
+        else:
+            if minutes:
+                at = sorted(minutes)
+                return max(b - a for a, b in zip(at, at[1:] + [at[0] + 60]))
     return None
 
 

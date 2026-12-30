@@ -29,7 +29,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .common import esc, fmt_age, home, parse_ts, primary, read_text_safe, recorded_id, rows, recall, usage_from
+from .common import esc, fmt_age, home, message_lines, parse_ts, primary, read_json, read_text_safe, recorded_id, rows, recall, usage_from
 from .config import Config, current
 from .i18n import _, pl, set_lang
 from .read_yaml import read_yaml
@@ -163,12 +163,12 @@ def _used() -> dict:
     since = time.time() - 30 * DAY
     out: dict = {"tools": {}, "sources": {}, "models": {}}
     for r in rows("SELECT m.tool_name, m.timestamp, m.content FROM messages m JOIN (SELECT id, row_number() OVER "
-                  "(PARTITION BY tool_name ORDER BY timestamp DESC) n FROM messages WHERE role = 'tool' AND coalesce(tool_name, '') <> '' "
+                  f"(PARTITION BY tool_name ORDER BY timestamp DESC) n FROM {message_lines()} WHERE role = 'tool' AND coalesce(tool_name, '') <> '' "
                   "AND timestamp >= ?) t ON t.id = m.id WHERE t.n <= 5 ORDER BY m.timestamp DESC", (since,)):
         if (r["tool_name"] not in out["tools"] and not re.match(r"\[\w+\] ", str(r["content"] or ""))
                 and not gen_tool_failures.how_it_failed(r["tool_name"], r["content"])):
             out["tools"][r["tool_name"]] = r["timestamp"]
-    for r in rows("SELECT s.source, max(m.timestamp) last FROM messages m JOIN sessions s ON s.id = m.session_id "
+    for r in rows(f"SELECT s.source, max(m.timestamp) last FROM {message_lines()} m JOIN sessions s ON s.id = m.session_id "
                   "WHERE m.role = 'user' AND m.timestamp >= ? GROUP BY s.source", (since,)):
         out["sources"][str(r["source"])] = r["last"]
     for r in rows(f"SELECT billing_provider p, model, max(last_seen) last FROM {usage_from()} WHERE last_seen >= ? AND output_tokens > 0 "
@@ -269,10 +269,21 @@ def _server(name: str, srv: dict, y: dict) -> tuple[str, str]:
     command = str(srv.get("command") or "")
     if not command and not srv.get("url"):
         return "lack", _("a command or an address (url)")
-    if os.path.isabs(command) and not os.path.exists(command) and not shutil.which(command):
+    if os.path.isabs(command) and not os.path.exists(command) and not shutil.which(command) and not _elsewhere():
         name = _program(command)
         return "lack", _("the program {f}").format(f=name) if name else _("the program it starts")
     return ON
+
+
+def _elsewhere() -> bool:
+    """Hermes has files of its own that are not seen from here, in Docker for example: then a program that is missing here may well be there.
+    The gateway writes down where its own program lies (gateway/status.py `_record_argv`)."""
+    if current().data:                  # the page inside Hermes is built beside it
+        return False
+    argv = _dict(read_json(home() / "gateway_state.json")).get("argv")
+    program = argv[0] if isinstance(argv, list) and argv and isinstance(argv[0], str) else ""
+    # on Windows the launcher leaves the .exe out
+    return (program.startswith("/") or os.path.isabs(program)) and not any(os.path.exists(program + end) for end in ("", ".exe"))
 
 
 def _program(command: str) -> str:
@@ -776,7 +787,7 @@ def build_page(cfg: Config, lang: str, host: dict) -> str:
     name = cfg.get("agent.name", "Hermes")
     o = [render.head(cfg, f'{name} — {_("capability map")}', lang, base="connectors"),
          render.rail(cfg, lang, "", host["dot"], host["gwt"], host["sync"], host["sha"], host["commit"], current_page="connectors"),
-         '<main class="work"><div class="pad">',
+         '<main class="work"><div class="pad">', render.stale_note(host.get("now", "—")),
          render.view_head(cfg, "connectors.html · " + _("generated from the config"), _("Capability map"),
                           _("What the agent can do, by the rules of Hermes itself: what has worked in the last 30 days, what is only switched on, what is off, and what is missing. Read anew from config.yaml, the folders and the calls every time the page is built; files with keys are not opened."),
                           f'{_("snapshot")} <b>{asof}</b>'),
@@ -804,7 +815,7 @@ def build_page(cfg: Config, lang: str, host: dict) -> str:
          f'<footer><span>{_("Private dashboard")} · {_("the map is generated from the real config")}</span>'
          f'<span>{esc(cfg.get("agent.config_repo_label", "")) or "hermes-agent-dashboard"}</span></footer>',
          '</div></main>', render.bottom_tabs(cfg, lang, "", current_page="connectors"),
-         render.script(host.get("built") if cfg.data else None, 0, host), render.script_tag(render.CONNECTORS_JS), "</body></html>"]
+         render.script(host.get("built"), host.get("every", 0), host), render.script_tag(render.CONNECTORS_JS), "</body></html>"]
     return "\n".join(o)
 
 
