@@ -1934,5 +1934,18 @@
   "≈ is an estimate by the prices Hermes knows, not a bill.": "≈ تقدير حسب الأسعار التي يعرفها Hermes، وليس فاتورة.",
   "What else uses the same key is not here.": "ما يستخدم المفتاح نفسه خارج Hermes غير محتسب هنا.",
   "no money or credits, or a spending limit is reached": "لا مال ولا رصيد، أو بُلغ حد الإنفاق",
-  "The card could not be counted; the log of the build says why.": "تعذّر حساب هذه البطاقة؛ السبب في سجل البناء."
+  "The card could not be counted; the log of the build says why.": "تعذّر حساب هذه البطاقة؛ السبب في سجل البناء.",
+  "Counted from the log, since {d}.": "محسوب من السجل، منذ {d}.",
+  "In the log nothing was recognised since {d}: which model answers is not known.": "لا يوجد في السجل أي تعرّف على الكلام منذ {d}: لا يُعرف أي نموذج يرد.",
+  "Not recognised by any model: {n}.": "لم يتعرّف عليه أي نموذج: {n}.",
+  "Speech recognition is switched off in config.yaml.": "التعرّف على الكلام متوقف في config.yaml.",
+  "The chain in config.yaml is empty.": "السلسلة في config.yaml فارغة.",
+  "The order is written in the settings of the dashboard, not read from the agent.": "هذا الترتيب مكتوب في إعدادات لوحة المعلومات، وليس مقروءًا من الوكيل.",
+  "There is no reserve: when this model fails, the speech stays without a text.": "لا يوجد احتياطي: عندما يفشل هذا النموذج يبقى الكلام بلا نص.",
+  "Who answers is not known: the log could not be read.": "لا يُعرف من يرد: تعذّرت قراءة السجل.",
+  "goes first": "الأول في الترتيب",
+  "recognised": "تم التعرّف",
+  "refused {t}": "رفض {t}",
+  "the files of the model are missing": "ملفات النموذج غير موجودة",
+  "who turns speech into text · on failure — the next one": "من يحوّل الكلام إلى نص · عند الفشل — التالي"
 }

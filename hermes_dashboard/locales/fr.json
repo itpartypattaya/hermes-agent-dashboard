@@ -1934,5 +1934,18 @@
   "≈ is an estimate by the prices Hermes knows, not a bill.": "≈ est une estimation selon les prix que Hermes connaît, pas une facture.",
   "What else uses the same key is not here.": "Ce qui utilise la même clé ailleurs n’est pas compté ici.",
   "no money or credits, or a spending limit is reached": "plus d’argent ni de crédits, ou une limite de dépenses est atteinte",
-  "The card could not be counted; the log of the build says why.": "Cette carte n’a pas pu être calculée ; le journal de la génération dit pourquoi."
+  "The card could not be counted; the log of the build says why.": "Cette carte n’a pas pu être calculée ; le journal de la génération dit pourquoi.",
+  "Counted from the log, since {d}.": "Compté d’après le journal, depuis le {d}.",
+  "In the log nothing was recognised since {d}: which model answers is not known.": "Rien n’a été reconnu dans le journal depuis le {d} : on ne sait pas quel modèle répond.",
+  "Not recognised by any model: {n}.": "Reconnu par aucun modèle : {n}.",
+  "Speech recognition is switched off in config.yaml.": "La reconnaissance vocale est désactivée dans config.yaml.",
+  "The chain in config.yaml is empty.": "La chaîne de config.yaml est vide.",
+  "The order is written in the settings of the dashboard, not read from the agent.": "L’ordre est écrit dans les réglages du tableau de bord, il n’est pas lu chez l’agent.",
+  "There is no reserve: when this model fails, the speech stays without a text.": "Il n’y a pas de secours : si ce modèle échoue, la parole reste sans texte.",
+  "Who answers is not known: the log could not be read.": "On ne sait pas qui répond : le journal n’a pas pu être lu.",
+  "goes first": "passe en premier",
+  "recognised": "reconnus",
+  "refused {t}": "a refusé le {t}",
+  "the files of the model are missing": "les fichiers du modèle manquent",
+  "who turns speech into text · on failure — the next one": "qui transforme la parole en texte · en cas d’échec, le suivant"
 }

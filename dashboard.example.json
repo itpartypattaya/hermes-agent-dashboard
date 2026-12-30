@@ -122,6 +122,28 @@
     ],
     "stt_log_regex": "Transcribed"
   },
+  "speech": {
+    "chains": [
+      {
+        "title": "Voice messages",
+        "from": "stt"
+      },
+      {
+        "title": "Sound of a video",
+        "steps": [
+          {
+            "name": "Gemini",
+            "model": "gemini-3.5-flash"
+          },
+          {
+            "name": "Groq",
+            "model": "whisper-large-v3",
+            "note": "a script of your own"
+          }
+        ]
+      }
+    ]
+  },
   "cron": {
     "dream_job_id": "<id of the nightly dreaming job in cron/jobs.json>",
     "watchdogs": [

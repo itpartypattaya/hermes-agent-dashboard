@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.23.0 — 2026-12-31
+
+**Speech recognition on the Overview: which model turns speech into text and which one takes over.** Off until `speech.chains` in `dashboard.json` asks for it.
+
+- `{"title": "Voice messages", "from": "stt"}` shows what `config.yaml` says at the time of the build: the provider of `stt.provider` and, where it is a plugin that walks a list
+  `stt.<provider>.chain`, every link of it in its order. Another order or another provider there is another card here, with nothing to change in the settings.
+- `{"title": …, "steps": [{"name", "model", "role", "note"}]}` is for a script or a skill with an order of its own. The card says that it was written by hand.
+- With a `log_regex` the card counts from `logs/agent.log` how often each model answered, marks the one that answered last and names a refusal with its time and reason: no money, too many
+  requests, a key that was not accepted. The words of the provider stay in the log. A log without a single recognition is called that, and not "all is well".
+- A model that runs on the server can name its `files`: without them it is red. Keys are not checked, for the files with keys are not opened.
+
 ## v0.22.0 — 2026-12-31
 
 **A build by root gives up the rights of root.** It concerns a separate installation whose pages are built by root while Hermes runs as another user. v0.21.2 no longer started the programs of

@@ -112,6 +112,11 @@ DEFAULTS: dict[str, Any] = {
         ],
         "stt_log_regex": "Transcribed",
     },
+    # Speech recognition on the Overview, a card a chain: {"title", "note", "from": "stt"} = what config.yaml says now, or
+    # {"title", "note", "steps": [{"name", "model", "role", "note"}]} = an order a script of yours keeps in its own code.
+    # "log_regex" finds who answered in agent.log: (?P<who>…) and, if the line has it, (?P<refused>name: why; name: why).
+    # "about": {"<name of a link>": {"note", "files": [what a model on this machine needs, from the home of the agent]}}
+    "speech": {"chains": []},
     "cron": {
         "dream_job_id": "",                # nightly memory consolidation job → green event
         "watchdogs": [],                   # [{"id": "...", "label": "Tirith watchdog", "schedule": "every 15 min"}]
@@ -300,6 +305,9 @@ class Config:
             providers[key] = [p for p in given if isinstance(p, dict)] if isinstance(given, list) else []
             if providers[key] != given:
                 self.not_lists.append(f"providers.{key} must be a list of objects: [{{\"id\": \"…\"}}]")
+        if not isinstance(self.raw["speech"]["chains"], list):
+            self.raw["speech"]["chains"] = []
+            self.not_lists.append("speech.chains must be a list of objects")
         home = os.environ.get("HERMES_HOME") or self.raw["paths"]["hermes_home"]
         self.home = Path(os.path.expanduser(home))
 
@@ -457,6 +465,9 @@ class Config:
                     re.compile(str(pat))
                 except re.error as e:
                     errs.append(f"{key} is not a valid regular expression ({e})")
+        for i, chain in enumerate(self.get("speech.chains", [])):
+            if wrong := speech_chain_error(chain):
+                errs.append(f"speech.chains[{i}]{wrong}")
         for lang in map(canonical, self.raw["i18n"].get("languages") or []):
             # A language code becomes part of a filename (index.<lang>.html) and
             # part of a JS object key, so restrict the charset rather than the
@@ -471,6 +482,23 @@ class Config:
                 # translation that does not exist.
                 errs.append(f"i18n.languages: {lang!r} has no locales/{lang}.json")
         return errs
+
+
+def speech_chain_error(chain) -> str:
+    """What is wrong with one of speech.chains, "" = nothing. validate() names it, the card leaves out that chain and draws the others."""
+    if not isinstance(chain, dict):
+        return " must be an object"
+    steps = chain.get("steps")
+    if chain.get("from") != "stt" and not (steps and isinstance(steps, list) and all(isinstance(s, dict) and s.get("name") for s in steps)):
+        return ' needs "from": "stt" or "steps", a list of {"name": …}'
+    if not isinstance(chain.get("about") or {}, dict):
+        return ".about must be an object"
+    try:
+        if chain.get("log_regex") and "who" not in re.compile(str(chain["log_regex"])).groupindex:
+            return ".log_regex needs a group (?P<who>…) for the name of the link"
+    except re.error as e:
+        return f".log_regex is not a valid regular expression ({e})"
+    return ""
 
 
 def find_config_path(explicit: str | None = None) -> Path | None:

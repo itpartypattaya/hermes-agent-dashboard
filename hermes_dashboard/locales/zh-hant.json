@@ -1934,5 +1934,18 @@
   "≈ is an estimate by the prices Hermes knows, not a bill.": "≈ 為依 Hermes 已知價格的估算，並非帳單。",
   "What else uses the same key is not here.": "在 Hermes 之外使用同一金鑰的部分不包含在內。",
   "no money or credits, or a spending limit is reached": "沒有餘額或額度，或已達支出上限",
-  "The card could not be counted; the log of the build says why.": "無法統計此卡片；原因見建置記錄。"
+  "The card could not be counted; the log of the build says why.": "無法統計此卡片；原因見建置記錄。",
+  "Counted from the log, since {d}.": "根據日誌統計，自 {d} 起。",
+  "In the log nothing was recognised since {d}: which model answers is not known.": "日誌中自 {d} 起沒有任何辨識記錄：不知道由哪個模型回答。",
+  "Not recognised by any model: {n}.": "所有模型都未能辨識：{n}。",
+  "Speech recognition is switched off in config.yaml.": "config.yaml 中已關閉語音辨識。",
+  "The chain in config.yaml is empty.": "config.yaml 中的鏈條為空。",
+  "The order is written in the settings of the dashboard, not read from the agent.": "此順序寫在儀表板的設定中，並非從智慧體讀取。",
+  "There is no reserve: when this model fails, the speech stays without a text.": "沒有備用：此模型失敗時，語音就沒有文字。",
+  "Who answers is not known: the log could not be read.": "不知道由誰回答：無法讀取日誌。",
+  "goes first": "首選",
+  "recognised": "已辨識",
+  "refused {t}": "{t} 拒絕",
+  "the files of the model are missing": "缺少模型檔案",
+  "who turns speech into text · on failure — the next one": "誰把語音轉成文字 · 失敗時由下一個接手"
 }

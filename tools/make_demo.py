@@ -227,9 +227,15 @@ auxiliary:
     model: claude-sonnet-5
 stt:
   enabled: true
-  provider: openai
-  openai:
-    model: whisper-1
+  provider: speech-chain
+  speech-chain:
+    chain:
+      - name: openai
+        model: whisper-1
+      - name: gemini
+        model: gemini-3.5-flash
+      - name: whisper-local
+        model: small
 tts:
   provider: edge
   edge:
@@ -304,6 +310,12 @@ DASHBOARD_JSON = {
                  "alert_channel_label": "ops channel"},
     "memory": {"backup_branch": "agent/state"},
     "views": {"config_map": False, "connectors": True, "memory_map": True},
+    "speech": {"chains": [
+        {"title": {"en": "Voice messages", "ru": "Голосовые сообщения", "zh": "语音消息"}, "from": "stt",
+         "log_regex": r"speech-chain: text by (?P<who>[\w-]+)(?:, before it (?P<refused>.*))?",
+         "about": {"whisper-local": {"note": {"en": "on this server, needs no key", "ru": "на этом сервере, ключ не нужен", "zh": "在本服务器上，无需密钥"}}}},
+        {"title": {"en": "Sound of a video", "ru": "Звук из видео", "zh": "视频中的声音"}, "steps": [
+            {"name": "Gemini", "model": "gemini-3.5-flash"}, {"name": "Groq", "model": "whisper-large-v3"}]}]},
     # a stand-in for the holographic plugin's exporter: prints the family below
     "memory_map": {"plugin_dir": "demo-memory-map"},
 }
@@ -607,6 +619,11 @@ def demo_health(home: Path) -> None:
     (home / "logs" / "errors.log").write_text("".join(
         "%s,000 %s %s: %s\n" % ((here - timedelta(hours=row[0])).strftime("%Y-%m-%d %H:%M:%S"), row[1], row[2], said.get(row, "demo"))
         for row in sorted(errors + list(said), reverse=True)), encoding="utf-8")
+    heard = [(44, "openai"), (30, "openai"), (21, "openai"), (9, "gemini, before it openai: HTTP 429 insufficient_quota"),
+             (3, "gemini, before it openai: HTTP 429 insufficient_quota")]
+    (home / "logs" / "agent.log").write_text("".join(
+        "%s,000 INFO plugins.speech_chain: speech-chain: text by %s\n" % ((here - timedelta(hours=ago)).strftime("%Y-%m-%d %H:%M:%S"), who)
+        for ago, who in heard), encoding="utf-8")
 
 
 def build_home(home: Path) -> None:
@@ -619,7 +636,6 @@ def build_home(home: Path) -> None:
     (home / "cron" / "jobs.json").write_text(json.dumps(JOBS, indent=1), encoding="utf-8")
     demo_ledger(home / "cron" / "executions.db")
     (home / "logs").mkdir(exist_ok=True)
-    (home / "logs" / "agent.log").write_text("2026-01-01 00:00:00 INFO demo agent started\n", encoding="utf-8")
     demo_health(home)
     for kind, ages in (("memory", (4 * 86400, 86400, 3600)), ("skills", (2 * 86400,))):
         (home / "pending" / kind).mkdir(parents=True, exist_ok=True)
