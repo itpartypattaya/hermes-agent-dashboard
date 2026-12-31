@@ -2,8 +2,9 @@
 
     python -m hermes_dashboard.build --embedded DIR
 
-DIR is the folder Hermes gives the plugin. Everything this build writes goes there, and the only settings file it reads
-is DIR/dashboard.json: the one of a separate installation names an output folder and a web address of its own.
+DIR is the folder Hermes gives the plugin. Everything this build writes goes there, and its settings are DIR/dashboard.json: the one
+of a separate installation names an output folder and a web address of its own. Only the chains of speech recognition are taken from
+there where DIR/dashboard.json has none: they are about the agent and not about a page, and written twice they would soon differ.
 
 Hermes shows the page in a frame without an origin: no storage, no way out, no other page to go to. So the page has
 no switches of its own (language and theme are those of Hermes), carries a policy that loads nothing and runs only the
@@ -17,7 +18,7 @@ import secrets
 from datetime import datetime
 from pathlib import Path
 
-from .common import fill_zone, primary_id
+from .common import fill_zone, primary_id, read_json
 from .config import Config, load_config, set_current
 from .i18n import available
 from .provider_status import ADMIN_KEYS
@@ -30,6 +31,12 @@ def load(folder: Path) -> Config:
     cfg.data = Path(folder)
     cfg.nonce = secrets.token_urlsafe(16)
     raw = cfg.raw
+    beside = read_json(cfg.home / "dashboard" / "dashboard.json") if "speech" not in cfg.given else None
+    if isinstance(beside, dict) and isinstance(beside.get("speech"), dict):
+        theirs = Config({k: beside[k] for k in ("speech", "usage") if k in beside})
+        raw["speech"] = cfg.given["speech"] = theirs.raw["speech"]
+        if "stt_log_regex" not in (cfg.given.get("usage") or {}):
+            raw["usage"]["stt_log_regex"] = theirs.get("usage.stt_log_regex")
     raw["i18n"] = {"default": "en", "languages": available()}      # the plugin asks for one of them, see --lang
     raw["views"].update(web_fonts=False, memory_map=(cfg.given.get("views") or {}).get("memory_map") is not False)   # the build looks whether there is one
     raw["paths"].update(out_dir=str(cfg.data / "pages"), history_csv=str(cfg.cache / "dashboard-history.csv"),

@@ -72,7 +72,7 @@ the first page takes a build.
 **Reads**, in the home of the agent you are looking at: `state.db`, `cron/` (jobs and the ledger of runs), `config.yaml`,
 `SOUL.md`, `memories/`, the databases of the memory plugins and what a nightly memory review keeps in `cache/` and `dreaming.json`, `skills/`,
 `plugins/`, `pending/`, `logs/`, `gateway_state.json` and `.gitignore`; and the default settings of the running Hermes. Of the copies of `config.yaml` in `backups/config/` only the
-chain of the reserve models is read. Outside it: the rule files Hermes itself would load in the working folder
+chain of the reserve models is read, and of `dashboard/dashboard.json`, the settings of a separate installation, only the chains of speech recognition. Outside it: the rule files Hermes itself would load in the working folder
 of the agent and above it (`.hermes.md`, `HERMES.md`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/`), and `/proc`
 (load, memory, uptime). It never opens `.env` or `auth.json`.
 
