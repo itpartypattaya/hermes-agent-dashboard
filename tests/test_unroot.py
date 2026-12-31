@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import os
+import shlex
 import shutil
 import socket
 import sqlite3
@@ -252,6 +253,182 @@ class WhereItCannotBeDone(RootCase):
         self.assertIn("System overview", page)
         self.assertIn("/opt for example", log)
         self.assertEqual(self.started(), set())
+
+    def out_of_reach(self) -> tuple[Path, Path]:
+        """Hermes runs in Docker and its folder lies in /root: the container gets there, a user of the host with that number does not."""
+        closed = self.outside / "closed"
+        closed.mkdir()
+        closed.chmod(0o700)
+        self.built_by_another()
+        home = closed / "hermes"
+        self.home.rename(home)
+        self.addCleanup(home.rename, self.home)
+        self.env["HERMES_HOME"] = str(home)
+        return closed, home
+
+    def test_a_folder_of_the_agent_that_its_user_does_not_get_to(self):
+        """No empty page in the place of the last good one, and the log names the folder that is in the way."""
+        self.answer("openai-codex", "gpt-5.6-terra")
+        closed, home = self.out_of_reach()
+        page = self.outside / "pages" / "index.html"
+        page.parent.mkdir(exist_ok=True)
+        page.write_text("the last good one", encoding="utf-8")
+        done = self.command()
+        self.assertNotEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(page.read_text(encoding="utf-8"), "the last good one")
+        self.assertIn(f"{closed} is closed to uid {AGENT}", done.stderr)
+        self.assertNotIn("chown", done.stderr)          # the files are the agent's already
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertEqual(self.started(), set())
+        closed.chmod(0o711)
+        shown, log = self.pages()
+        self.assertIn("gpt-5.6-terra", shown)
+        self.assertNotIn("is closed to", log)
+
+    def test_the_agent_cannot_make_root_do_it_alone_by_closing_its_folder(self):
+        (self.home / "config.yaml").unlink()
+        (self.home / "config.yaml").symlink_to(self.secret)
+        self.built_by_another()
+        self.home.chmod(0)
+        self.addCleanup(self.home.chmod, 0o755)
+        done = self.command()
+        self.assertNotEqual(done.returncode, 0, done.stderr)
+        self.assertIn(f"{self.home} is closed to uid {AGENT}", done.stderr)
+        self.assertNotIn(SECRET, done.stderr)
+        self.assertEqual([p for p in self.under(self.outside / "pages") if p.endswith(".html")], [])
+
+    def test_files_of_root_among_those_of_the_agent_are_named(self):
+        """Somebody has started Hermes as root once. The page has a dash, and the log says why."""
+        self.answer("openai-codex", "gpt-5.6-terra")
+        (self.home / "logs").mkdir()
+        (self.home / "logs" / "agent.log").write_text("2026-12-31 10:00:00,000 INFO stt: Transcribed 3 s\n", encoding="utf-8")
+        (self.home / "dashboard").mkdir()
+        (self.home / "dashboard" / "budgets.env").write_text("HERMES_DASHBOARD_QUOTA_ALERT_PCT=33\n", encoding="utf-8")
+        self.built_by_another()
+        _page, log = self.pages()
+        self.assertNotIn("[access]", log)
+
+        def of_root(name):
+            os.chown(self.home / name, 0, 0)
+            (self.home / name).chmod(0o700 if name == "logs" else 0o600)
+        of_root("logs")
+        page, log = self.pages()
+        self.assertRegex(page, r"(?s)STT · speech · log.{0,200}>—<")           # and the rest of Usage is there
+        self.assertIn(f"[access] {self.home / 'logs'} cannot be read", log)
+        closed = ("state.db", "config.yaml", "logs", "dashboard/budgets.env")
+        for name in closed:
+            of_root(name)
+        page, log = self.pages()
+        self.assertIn("approval setting unknown", page)
+        self.assertNotIn("written at once", page)
+        self.assertEqual([line.split(" cannot be read")[0] for line in log.splitlines() if line.startswith("[access]")],
+                         [f"[access] {self.home / name}" for name in closed])
+        self.assertNotIn("hermes config check", log)            # the file is not broken
+
+    def test_no_command_for_a_link_of_the_agent(self):
+        """`chown` goes where the link leads: root would give a folder of its own away."""
+        target = self.outside / "of-root"
+        target.mkdir()
+        shutil.rmtree(self.home / "cache")
+        (self.home / "cache").symlink_to(target)
+        self.built_by_another()
+        _page, log = self.pages()
+        said = next(line for line in log.splitlines() if "nothing can be kept" in line)
+        self.assertNotIn("As root", said)
+
+    def test_the_name_of_a_folder_is_no_command(self):
+        """The owner copies what the log says into a shell of root."""
+        self.home.chmod(0o755)
+        odd = self.outside / "a $(touch evil) b"
+        self.built_by_another()
+        shutil.rmtree(self.home / "cache")
+        os.chown(self.home, 0, 0)
+        self.home.rename(odd)
+        self.addCleanup(odd.rename, self.home)
+        self.env["HERMES_HOME"] = str(odd)
+        _page, log = self.pages()
+        advice = next(line for line in log.splitlines() if "nothing can be kept" in line).partition("As root: ")[2]
+        subprocess.run(["sh", "-c", advice], check=True, cwd=self.outside)
+        self.assertFalse((self.outside / "evil").exists())
+        self.assertEqual((odd / "cache").stat().st_uid, AGENT)
+
+    def test_a_settings_file_the_agent_cannot_read(self):
+        """Root has read it. The program that makes Config has not, and Config must not vanish for that."""
+        self.built_by_another()
+        closed = self.outside / "of-root"
+        closed.mkdir(mode=0o700)
+        path = closed / "dashboard.json"
+        path.write_text(json.dumps(self.settings), encoding="utf-8")
+        done = subprocess.run([str(self.engine / "bin" / "hermes-agent-dashboard"), "build", "--config", str(path)], env=self.env,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(f"[access] {path} cannot be read", done.stderr)
+        self.assertNotIn("hermes-agent-dashboard: cannot read", done.stderr)
+
+    def test_the_last_answers_of_the_providers_go_on(self):
+        """An earlier build by root left them, and Hermes does not answer this time."""
+        path = self.home / "cache" / "provider-status.json"
+        provider_status.save(path, {"openai-codex": {"asked_at": 1, "silent_at": 77}})
+        self.built_by_another()
+        os.chown(path, 0, 0)
+        path.chmod(0o600)
+        self.pages()
+        self.assertEqual(path.stat().st_uid, AGENT)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["providers"]["openai-codex"]["silent_at"], 77)
+
+    def test_the_command_that_makes_a_cache_works(self):
+        """In Docker the home may belong to root, and there is no cache yet."""
+        self.built_by_another()
+        shutil.rmtree(self.home / "cache")
+        os.chown(self.home, 0, 0)
+        _page, log = self.pages()
+        advice = next(line for line in log.splitlines() if "nothing can be kept" in line).partition("As root: ")[2]
+        subprocess.run(shlex.split(advice), check=True)
+        _page, log = self.pages()
+        self.assertNotIn("nothing can be kept", log)
+        self.assertTrue((self.home / "cache" / "dashboard-usage.db").is_file())
+
+    def test_a_builder_who_is_neither_root_nor_the_agent(self):
+        """He gets nothing out of a folder that is closed to him, and leaves the last page alone."""
+        self.built_by_another()
+        self.home.chmod(0o700)
+        pages, settings_file = self.outside / "pages", self.outside / "dashboard.json"
+        pages.mkdir(exist_ok=True)
+        (pages / "index.html").write_text("the last good one", encoding="utf-8")
+        os.chown(pages, 1234, 1234)
+        settings_file.write_text(json.dumps(self.settings), encoding="utf-8")
+
+        def become_him():
+            os.setgroups([])
+            os.setgid(1234)
+            os.setuid(1234)
+        done = subprocess.run([str(self.engine / "bin" / "hermes-agent-dashboard"), "build", "--config", str(settings_file)], env=self.env,
+                              preexec_fn=become_him, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        self.assertNotEqual(done.returncode, 0, done.stderr)
+        self.assertIn(f"{self.home} is closed to uid 1234", done.stderr)
+        self.assertEqual((pages / "index.html").read_text(encoding="utf-8"), "the last good one")
+
+    def test_the_quota_says_it_too(self):
+        closed, _home = self.out_of_reach()
+        done = subprocess.run([sys.executable, str(self.engine / "hermes_dashboard" / "collectors" / "codex_quota.py")], env=self.env,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        self.assertIn(f"{closed} is closed to uid {AGENT}", done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+
+    def test_the_quota_with_a_command_of_the_owner(self):
+        """Its answer needs no home: the alert goes out, only the file for the page cannot be written."""
+        words = json.dumps({"windows": [{"label": "Session", "used_percent": 95, "resets_at": None}]})
+        cli = script(self.outside / "bin" / "ask", f"echo '{words}'\n")
+        closed, _home = self.out_of_reach()
+
+        def quota(*mode):
+            return subprocess.run([sys.executable, str(self.engine / "hermes_dashboard" / "collectors" / "codex_quota.py"), *mode],
+                                  env={**self.env, "HERMES_DASHBOARD_HERMES_CLI": str(cli)}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        self.assertIn("almost exhausted", quota("--alert").stdout)
+        done = quota()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(f"{closed} is closed to uid {AGENT}", done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
 
     def test_pages_in_the_folder_of_the_agent_are_written_by_the_agent(self):
         self.settings["paths"]["out_dir"] = str(self.home / "public")

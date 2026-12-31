@@ -144,8 +144,10 @@ def _read_log(read, names: list[str] | None) -> dict | None:
                     for n, why in refused.items():
                         if n in out["count"]:
                             out["refused"][n] = (at, why)
-        except OSError:         # not there, or moved on to the next name a moment ago
+        except FileNotFoundError:       # or moved on to the next name a moment ago
             continue
+        except OSError:                 # half of the answers would look like all of them
+            return None
     return {**out, "since": since} if since else None
 
 

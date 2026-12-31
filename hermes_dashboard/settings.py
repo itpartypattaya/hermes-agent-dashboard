@@ -501,8 +501,12 @@ class State:
         self.build_running = True
 
         def run():
-            cmd = [sys.executable, "-c", START, "hermes_dashboard.build", "--config", str(self.cfg_path())]
+            cmd = [sys.executable, "-c", START, "hermes_dashboard.build"]
             env = child_environment(self.cfg.home, {"PYTHONPATH": str(Path(__file__).parent.parent)})
+            if os.path.lexists(self.cfg_path()):
+                cmd += ["--config", str(self.cfg_path())]
+            else:                       # nothing is saved yet
+                env.pop("HERMES_DASHBOARD_CONFIG", None)
             tries = 0
             while True:
                 self.build_again = False
@@ -1216,7 +1220,7 @@ def main(argv=None) -> int:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8648)
     a = ap.parse_args(argv)
-    cfg = load_config(a.config)
+    cfg = load_config(a.config, may_be_new=True)
     if agent := whose.agent_of(cfg):        # it reads and writes there as long as it runs; only a build can give its rights away
         raise SystemExit(f"settings: Hermes runs as {agent.name}; start this page as that user, not as root (User= in the service). "
                          "See \"Which user builds the pages\" in the README")

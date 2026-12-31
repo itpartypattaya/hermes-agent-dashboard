@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 
 from . import periods
-from .common import connect_ro, esc, fmt_tok, fmt_usd, home, num, sec, yaml_get
+from .common import config_is_readable, connect_ro, esc, fmt_tok, fmt_usd, num, sec, yaml_get
 from .gen_models import cut, model_cell, money
 from .i18n import _
 
@@ -56,8 +56,8 @@ def has_own_model(task: str) -> bool:
 
 
 def _pinned(task: str) -> bool | None:
-    """True: a model is set for the task; False: it is not; None: there is nothing to set or config.yaml is not there."""
-    if not has_own_model(task) or not (home() / "config.yaml").is_file():
+    """True: a model is set for the task; False: it is not; None: there is nothing to set or config.yaml cannot be read."""
+    if not has_own_model(task) or not config_is_readable():
         return None
     if TASKS[task] == "image":
         return is_set(setting_of(task))

@@ -52,7 +52,7 @@ def _snapshot() -> dict | None:
     fill_zone(cfg)
     cli = provider_status.command(cfg)
     if not cli:
-        _say(provider_status.none_found(cfg))
+        _say(whose.out_of_reach(cfg.home) or provider_status.none_found(cfg))
         return None
     found, why = provider_status.ask_usage(cfg, cli, PROVIDER)
     if found and found["windows"]:
@@ -89,8 +89,12 @@ def pick_guard_window(windows: list) -> dict | None:
 
 def _write_cache() -> int:
     data = _snapshot()
-    if data is not None:                        # fail-open: a failure does not overwrite the previous file
-        provider_status.write_quota(CACHE, data)
+    if data is None:                            # fail-open: a failure does not overwrite the previous file
+        return 0
+    if HOME in CACHE.parents and (why := whose.out_of_reach(HOME)):         # nor does it make a home where there is none
+        _say(why)
+        return 1
+    provider_status.write_quota(CACHE, data)
     return 0
 
 
