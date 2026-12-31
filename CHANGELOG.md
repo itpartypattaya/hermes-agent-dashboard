@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.24.0 — 2026-12-31
+
+**Speech recognition is on the Overview of everybody who speaks to the agent, with nothing to set.** In v0.23.0 the section waited for `speech.chains` in `dashboard.json`.
+
+- The card **Voice messages** shows the service chosen in `config.yaml` and, behind it, Whisper on the same machine: that is what Hermes tries when the service has failed on a voice
+  message. Where nothing is chosen, it shows whom Hermes took. Who does not speak to the agent does not see the card, and `"speech": {"chains": []}` takes it away.
+- **Who answered is known without a `log_regex`** for all services of Hermes and for commands of your own: how often each one, which one last, and when the chosen one refused and why. For a plugin
+  that turns speech into text Hermes writes no such line; there the card shows the order and says nothing about the answers until a `log_regex` finds them.
+- Answers of a service that is no longer chosen are counted apart, so that the day after a change does not look like silence.
+- **Inside Hermes** the chains are taken from the `dashboard.json` of a separate installation of the same agent, where the plugin has none of its own: they are written once.
+
 ## v0.23.0 — 2026-12-31
 
 **Speech recognition on the Overview: which model turns speech into text and which one takes over.** Off until `speech.chains` in `dashboard.json` asks for it.

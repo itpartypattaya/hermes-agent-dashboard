@@ -37,6 +37,7 @@ else may import them without a check.
   `common.py`, not to `messages`, where SQLite reads gigabytes of text to answer it. A build asks each question once (`recall()`), though the agent goes on writing.
 - `provider_status.py`, `gen_memory_map.py`: the only questions to the command `hermes`.
 - `provider_log.py`: when and why a provider last refused, from `logs/errors.log`. Only the time, the provider and one word for the reason leave it.
+- `gen_speech.py`: who turns speech into text, from `stt` of config.yaml and the words the core writes into `logs/agent.log`; the contract test compares them.
 - `price_list.py`: what a model costs per million tokens, from the public list Hermes keeps in its home (`models_dev_cache.json`).
 - The defaults of Hermes, for the Config page inside it: `plugin_api.py` reads `DEFAULT_CONFIG` of `hermes_cli.config`, a module Hermes publishes for plugins, and
   hands it to the build on the standard input (`--defaults`, `cfg.defaults`). The build itself imports nothing of the core.
