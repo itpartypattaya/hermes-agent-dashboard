@@ -1947,5 +1947,11 @@
   "recognised": "已辨識",
   "refused {t}": "{t} 拒絕",
   "the files of the model are missing": "缺少模型檔案",
-  "who turns speech into text · on failure — the next one": "誰把語音轉成文字 · 失敗時由下一個接手"
+  "who turns speech into text · on failure — the next one": "誰把語音轉成文字 · 失敗時由下一個接手",
+  "Voice messages": "語音訊息",
+  "Whisper on this machine": "本機上的 Whisper",
+  "when the service above fails on a voice message, if it is installed": "上面的服務處理語音訊息失敗時使用（需已安裝）",
+  "taken by Hermes": "由 Hermes 選用",
+  "By a model that is no longer in the chain: {n}.": "由已不在鏈條中的模型辨識：{n}。",
+  "A long recording is counted by its parts.": "長錄音按分段計數。"
 }

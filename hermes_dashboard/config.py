@@ -113,10 +113,11 @@ DEFAULTS: dict[str, Any] = {
         "stt_log_regex": "Transcribed",
     },
     # Speech recognition on the Overview, a card a chain: {"title", "note", "from": "stt"} = what config.yaml says now, or
-    # {"title", "note", "steps": [{"name", "model", "role", "note"}]} = an order a script of yours keeps in its own code.
-    # "log_regex" finds who answered in agent.log: (?P<who>…) and, if the line has it, (?P<refused>name: why; name: why).
+    # {"title", "note", "steps": [{"name", "model", "role", "note"}]} = an order a script of yours keeps in its own code. [] = no cards.
+    # Who answered is known for the services of Hermes. For a plugin "log_regex" finds it in agent.log: (?P<who>…) and, if the line
+    # has it, (?P<refused>name: why; name: why).
     # "about": {"<name of a link>": {"note", "files": [what a model on this machine needs, from the home of the agent]}}
-    "speech": {"chains": []},
+    "speech": {"chains": [{"from": "stt"}]},
     "cron": {
         "dream_job_id": "",                # nightly memory consolidation job → green event
         "watchdogs": [],                   # [{"id": "...", "label": "Tirith watchdog", "schedule": "every 15 min"}]

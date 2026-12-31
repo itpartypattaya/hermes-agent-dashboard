@@ -4,6 +4,7 @@ The order is what Hermes uses now, not a copy of it in the settings; what the lo
 """
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from datetime import datetime
@@ -12,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
 
-from hermes_dashboard import gen_speech, i18n
+from hermes_dashboard import embedded, gen_speech, i18n
 from test_other_setups import SetupCase, text
 
 try:
@@ -94,8 +95,7 @@ class TheOrder(Speech):
 
     def test_the_chain_of_a_provider_that_is_no_longer_chosen_is_not_shown(self):
         self.yaml(CHAIN.replace("provider: my-chain", "provider: openai"))
-        self.assertEqual(self.names(), ["OpenAI whisper-1"])
-        self.assertIn("no reserve", text(self.html()))
+        self.assertEqual(self.names(), ["OpenAI whisper-1", "Whisper on this machine"])
 
     def test_switched_off(self):
         self.yaml(CHAIN.replace("enabled: true", "enabled: false"))
@@ -249,8 +249,8 @@ class OnThePage(Speech):
         return (self.home / "public" / "index.en.html").read_text(encoding="utf-8") if (self.home / "public" / "index.en.html").is_file() \
             else next((self.home / "public").glob("index*.html")).read_text(encoding="utf-8")
 
-    def test_who_has_not_asked_for_it_sees_nothing_new(self):
-        self.use({})
+    def test_who_does_not_want_it_takes_it_away(self):
+        self.use({"speech": {"chains": []}})
         self.assertEqual(self.html(), "")
 
     def test_arabic_is_whole(self):
@@ -259,6 +259,127 @@ class OnThePage(Speech):
         shown = text(self.html())
         for english in ("answered last", "refused", "reserve", "Speech recognition", "since"):
             self.assertNotIn(english, shown)
+
+
+class WithoutAnySetting(Speech):
+    """Hermes as it comes: one service in config.yaml, and Whisper on the same machine for a voice message that service has failed."""
+    GROQ = "stt:\n  provider: groq\n  groq:\n    model: whisper-large-v3-turbo\n  local:\n    model: small\n"
+
+    def setUp(self):
+        super().setUp()
+        self.use({})
+        self.yaml(self.GROQ)
+
+    def test_the_chosen_service_and_whisper_behind_it(self):
+        self.assertIn("Voice messages", text(self.html()))
+        self.assertEqual(self.names(), ["Groq whisper-large-v3-turbo", "Whisper on this machine small"])
+        first, second = self.rows()
+        self.assertNotIn("reserve", first)
+        self.assertRegex(second, r"reserve 1 .*if it is installed")
+
+    def test_the_words_of_the_core_tell_who_answered(self):
+        self.log((5, "Transcribed voice_1.ogg via Groq API (whisper-large-v3-turbo, lang=en, 40 chars)"),
+                 (4, "Transcribed voice_2.ogg via Groq API (whisper-large-v3-turbo, lang=en, 41 chars)"),
+                 (2, "Transcribed voice_3.ogg via local whisper (small, lang=en, 3.1s audio)"),
+                 (2, "Configured STT failed for /x/voice_3.ogg; recovered with local STT"))
+        first, second = self.rows()
+        self.assertRegex(first, r"refused .* 2 recognised")
+        self.assertRegex(second, r"answered last .* 1 recognised")
+
+    def test_every_service_of_the_core_is_known_by_its_own_words(self):
+        for provider, words in (("groq", "Groq API (m, lang=en, 1 chars)"), ("openai", "openai (whisper-1, 1 chars)"), ("deepinfra", "deepinfra (m, 1 chars)"),
+                                ("mistral", "Mistral API (m, 1 chars)"), ("xai", "xAI Grok STT (lang=en, 1.0s audio, 1 chars)"), ("gemini", "Gemini (m, 1 chars)"),
+                                ("elevenlabs", "ElevenLabs Scribe (scribe_v2, 1 chars)"), ("local", "local whisper (base, lang=en, 1.0s audio)"),
+                                ("local", "local STT command (base, 1 chars)")):
+            with self.subTest(provider=provider, words=words):
+                self.yaml(f"stt:\n  provider: {provider}\n")
+                self.log((1, f"Transcribed a file via the web.ogg via {words}"))
+                self.assertIn("answered last", self.rows()[0])
+
+    def test_a_command_of_the_owner(self):
+        self.yaml("stt:\n  provider: mine\n  mine:\n    type: command\n    command: my-stt {input}\n")
+        self.log((1, "Transcribed voice.ogg via command STT provider 'mine' (12 chars)"))
+        self.assertIn("answered last", self.rows()[0])
+
+    def test_a_name_of_the_owner_stays_his(self):
+        self.use({"speech": {"chains": [{"title": "x", "steps": [{"name": "local", "note": "last"}]}]}})
+        self.assertEqual(self.names(), ["local"])
+        self.assertIn("last", self.rows()[0])
+
+    def test_nobody_could_and_why(self):
+        self.log((3, "Transcribed voice.ogg via Groq API (m, lang=en, 4 chars)"),
+                 (1, "Voice transcription failed for /x/v.ogg: Groq STT error (HTTP 429): Rate limit reached for key SECRET"))
+        self.assertRegex(self.rows()[0], r"refused .*too many requests")
+        self.assertIn("Not recognised by any model: 1", text(self.html()))
+        self.assertNotIn("SECRET", self.html())
+
+    def test_whisper_on_this_machine_has_nobody_behind_it(self):
+        self.yaml("stt:\n  provider: local\n  local:\n    model: base\n")
+        self.assertEqual(self.names(), ["Whisper on this machine base"])
+        self.assertIn("no reserve", text(self.html()))
+
+    def test_the_service_before_the_one_of_today_is_not_silence(self):
+        """The owner changed the service yesterday: the log is not empty, it speaks of the other one."""
+        self.log((20, "Transcribed voice.ogg via openai (whisper-1, 4 chars)"))
+        shown = text(self.html())
+        self.assertNotIn("nothing was recognised", shown)
+        self.assertIn("no longer in the chain: 1", shown)
+
+    def test_nothing_chosen_shows_who_hermes_took(self):
+        self.yaml("model:\n  default: x\n")
+        self.assertEqual(self.html(), "", "nobody speaks to this agent")
+        self.log((1, "Transcribed voice.ogg via local whisper (base, lang=en, 2.0s audio)"))
+        self.assertEqual(self.names(), ["Whisper on this machine"])
+        self.assertIn("Nothing is chosen", text(self.html()))
+
+    def test_no_empty_card_where_speech_is_off_or_the_config_is_broken(self):
+        for broken in ("stt:\n  enabled: false\n  provider: groq\n", "stt: [\n"):
+            with self.subTest(broken):
+                self.yaml(broken)
+                self.assertEqual(self.html(), "")
+
+    def test_a_plugin_whose_answers_hermes_does_not_log(self):
+        """The core writes no line for a plugin: "nothing was recognised" would be a guess."""
+        self.yaml(CHAIN)
+        self.log((1, "something else"))
+        self.assertEqual(self.names(), ["OpenAI whisper-1", "Gemini gemini-helium", "tinyasr en-ru-uk"])
+        self.assertNotIn("recognised since", text(self.html()))
+
+    def test_the_model_hermes_takes_when_none_is_written(self):
+        self.yaml("stt:\n  provider: groq\n")
+        self.cfg.defaults = {"stt": {"groq": {"model": "whisper-large-v3-turbo"}, "local": {"model": "base"}}}
+        self.assertEqual(self.names(), ["Groq whisper-large-v3-turbo", "Whisper on this machine base"])
+
+
+class InsideHermes(Speech):
+    """The plugin has a settings file of its own; the order of the chains is written once, in that of the separate installation."""
+    def load(self, own: dict | None, beside: str | None):
+        data = self.home / "plugin-data"
+        data.mkdir(exist_ok=True)
+        if own is not None:
+            (data / "dashboard.json").write_text(json.dumps(own), encoding="utf-8")
+        if beside is not None:
+            (self.home / "dashboard").mkdir(exist_ok=True)
+            (self.home / "dashboard" / "dashboard.json").write_text(beside, encoding="utf-8")
+        self.cfg = embedded.load(data)
+
+    def test_the_chains_of_the_separate_installation_are_shown_there_too(self):
+        self.load({"agent": {"name": "Bot"}}, json.dumps({"agent": {"name": "Other"}, "speech": {"chains": [AnOrderWrittenByHand.VIDEO]},
+                                                          "usage": {"stt_log_regex": "wrote"}}))
+        self.assertIn("Sound of a video", text(self.html()))
+        self.assertEqual(self.cfg.get("usage.stt_log_regex"), "wrote")
+        self.assertEqual(self.cfg.get("agent.name"), "Bot", "nothing else is taken from that file")
+
+    def test_its_own_come_first(self):
+        self.load({"speech": {"chains": [{"title": "Mine", "from": "stt"}]}}, json.dumps({"speech": {"chains": [AnOrderWrittenByHand.VIDEO]}}))
+        self.assertIn("Mine", text(self.html()))
+        self.assertNotIn("Sound of a video", text(self.html()))
+
+    def test_a_broken_file_beside_does_not_take_the_page(self):
+        for beside in ("{", "[]", '{"speech": "x"}', '{"speech": {"chains": "x"}}', '{"speech": {"chains": ["x"]}}', None):
+            with self.subTest(beside=beside):
+                self.load(None, beside)
+                self.html()
 
 
 class TheSettings(Speech):

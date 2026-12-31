@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from hermes_dashboard import common, config, gen_cron, gen_cron_history, gen_models  # noqa: E402
-from hermes_dashboard import (gen_channels, gen_connectors, gen_helpers, gen_log_errors, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_skill_use, gen_tool_failures,  # noqa: E402
+from hermes_dashboard import (gen_channels, gen_connectors, gen_helpers, gen_log_errors, gen_memory, gen_prompt, gen_rules, gen_settings_file, gen_skill_use, gen_speech, gen_tool_failures,  # noqa: E402
                               gen_turns, gen_usage, i18n, price_list, provider_status, setting_notes, skill_files)
 from hermes_dashboard import build as dashboard_build  # noqa: E402
 
@@ -443,6 +443,24 @@ class WhatHermesSaysAboutItsKeys(unittest.TestCase):
                               (turn_recovery, 'getLogger("agent.conversation_loop")'), (api_error_summary, 'f"HTTP {status_code}: "')):
             with self.subTest(words=words):
                 self.assertIn(words, inspect.getsource(module))
+
+    def test_who_recognised_the_speech(self):
+        """gen_speech reads who answered from these lines, and knows the services by these ids."""
+        import inspect
+        from gateway import run_inbound_transcription
+        from hermes_cli.config import DEFAULT_CONFIG
+        from speech.transcription import cloud, command, local, settings, transcriber
+        for module, words in ((cloud, "Transcribed %s via Groq API (%s"), (cloud, "Transcribed %s via %s (%s"), (cloud, "Transcribed %s via Mistral API (%s"),
+                              (cloud, "Transcribed %s via xAI Grok STT (lang"), (cloud, "Transcribed %s via ElevenLabs Scribe (%s"),
+                              (cloud, "Transcribed %s via Gemini (%s"), (transcriber, "Transcribed %s via local whisper (%s"),
+                              (local, "Transcribed %s via local STT command (%s"), (command, "Transcribed %s via command STT provider '%s' ("),
+                              (run_inbound_transcription, gen_speech.RECOVERED + "%s; recovered with local STT"),
+                              (run_inbound_transcription, gen_speech.NOBODY + "%s: %s")):
+            with self.subTest(words=words):
+                self.assertIn(words, inspect.getsource(module))
+        self.assertEqual(settings.BUILTIN_STT_PROVIDERS, frozenset(gen_speech.CORE))
+        self.assertNotIn("provider", DEFAULT_CONFIG["stt"], "nothing is chosen until the owner does")
+        self.assertTrue(DEFAULT_CONFIG["stt"]["local"]["model"])
 
     def test_the_words_of_a_balance(self):
         """The page translates these lines by their words, so the words have to be in the core."""

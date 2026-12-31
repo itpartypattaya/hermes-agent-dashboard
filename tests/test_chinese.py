@@ -35,7 +35,7 @@ NAMES = set("""
     json llm ai pdf git utc url codex claude openrouter gemini anthropic openai google sheets drive docs calendar gmail
     chatgpt plus sql like fts5 systemd evals email fail-open fail-closed prompt id basic-auth web node python venv
     shell html http chromium shield flash sonnet sqlite ip js en ru zh ok gb hermes-agent-dashboard
-    glm kimi minimax qwen stepfun
+    glm kimi minimax qwen stepfun whisper
 """.split())
 # what the invented agent itself brings: its models, its jobs and the technical names of its tools
 OWN = {"gpt-test", "openai-codex", "gone", "speak", "terminal"}

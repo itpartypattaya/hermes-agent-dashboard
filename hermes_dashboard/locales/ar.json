@@ -1947,5 +1947,11 @@
   "recognised": "تم التعرّف",
   "refused {t}": "رفض {t}",
   "the files of the model are missing": "ملفات النموذج غير موجودة",
-  "who turns speech into text · on failure — the next one": "من يحوّل الكلام إلى نص · عند الفشل — التالي"
+  "who turns speech into text · on failure — the next one": "من يحوّل الكلام إلى نص · عند الفشل — التالي",
+  "Voice messages": "الرسائل الصوتية",
+  "Whisper on this machine": "Whisper على هذا الجهاز",
+  "when the service above fails on a voice message, if it is installed": "عندما تفشل الخدمة أعلاه في رسالة صوتية، إذا كان مثبتًا",
+  "taken by Hermes": "اختاره Hermes",
+  "By a model that is no longer in the chain: {n}.": "بواسطة نماذج لم تعد في السلسلة: {n}.",
+  "A long recording is counted by its parts.": "يُحسب التسجيل الطويل بأجزائه."
 }
