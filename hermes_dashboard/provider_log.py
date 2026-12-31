@@ -34,6 +34,12 @@ def _call_failed(said: str) -> tuple[str, str] | None:
     return (who, why) if why else None
 
 
+def why(text: str) -> str:
+    """The same words for an answer some plugin has written down by itself, "HTTP 429 insufficient_quota"; "" = it does not say."""
+    code = re.search(r"\bHTTP (\d{3})\b", text)
+    return "" if not code else "money" if _NO_MONEY.search(text[:2000]) else WHY.get(code[1], "")
+
+
 def _refusal(module: str, said: str) -> tuple[str, str] | None:
     """(provider in the words of Hermes, "money" | "limit" | "key")."""
     if module == "agent.conversation_loop":

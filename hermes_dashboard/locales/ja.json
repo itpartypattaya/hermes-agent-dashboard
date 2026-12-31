@@ -1934,5 +1934,18 @@
   "≈ is an estimate by the prices Hermes knows, not a bill.": "≈ は Hermes が把握している料金による見積もりで、請求額ではありません。",
   "What else uses the same key is not here.": "同じキーを Hermes 以外で使った分は含まれません。",
   "no money or credits, or a spending limit is reached": "残高またはクレジットがないか、利用上限額に達しました",
-  "The card could not be counted; the log of the build says why.": "このカードは集計できませんでした。理由はビルドのログにあります。"
+  "The card could not be counted; the log of the build says why.": "このカードは集計できませんでした。理由はビルドのログにあります。",
+  "Counted from the log, since {d}.": "ログから集計、{d} 以降。",
+  "In the log nothing was recognised since {d}: which model answers is not known.": "ログには {d} 以降の認識記録がなく、どのモデルが応答しているかは不明です。",
+  "Not recognised by any model: {n}.": "どのモデルも認識できず：{n}。",
+  "Speech recognition is switched off in config.yaml.": "config.yaml で音声認識がオフになっています。",
+  "The chain in config.yaml is empty.": "config.yaml のチェーンは空です。",
+  "The order is written in the settings of the dashboard, not read from the agent.": "この順序はダッシュボードの設定に書かれたもので、エージェントから読み取ったものではありません。",
+  "There is no reserve: when this model fails, the speech stays without a text.": "予備はありません。このモデルが失敗すると、音声はテキストになりません。",
+  "Who answers is not known: the log could not be read.": "誰が応答しているかは不明です。ログを読み取れませんでした。",
+  "goes first": "最初に使用",
+  "recognised": "認識済み",
+  "refused {t}": "{t} に拒否",
+  "the files of the model are missing": "モデルのファイルがありません",
+  "who turns speech into text · on failure — the next one": "音声をテキストにするモデル · 失敗したら次へ"
 }
