@@ -105,6 +105,9 @@ def load_yaml_config() -> dict | None:
         return _dict(read_yaml(p.read_text(encoding="utf-8-sig", errors="replace")))
     except ImportError:
         pass
+    except OSError as e:
+        sys.stderr.write(f"[connectors] config.yaml cannot be read ({type(e).__name__})\n")
+        return None
     except Exception as e:  # noqa: BLE001
         # the message quotes the line, which may hold a key; the log is not private
         sys.stderr.write(f"[connectors] config.yaml did not parse ({type(e).__name__}), see: hermes config check\n")

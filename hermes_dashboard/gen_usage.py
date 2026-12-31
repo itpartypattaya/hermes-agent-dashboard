@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 from . import gen_chats, periods, provider_log, provider_status, quota_history, usage_history
 from .common import (
     _host, active, chain_known_since, connect_ro, cost_age_days, duration, esc, eff_bar, fmt_tok, fmt_usd, free_cond, home,
-    forced_fallback_of, former_reserves, is_free_row, local_day, message_lines, metrics, num, parse_ts, primary, primary_cond, primary_model, provider_cond,
+    forced_fallback_of, former_reserves, is_free_row, is_there, local_day, message_lines, metrics, num, parse_ts, primary, primary_cond, primary_model, provider_cond,
     price_of, prices, provider_name, read_json, recall, recorded_id,
     kept_columns, on_free_key, remain_color, reserves, reserves_stated, sec, sessions_from,
     simple_bar, sql_str, today, tz, ubar, unlisted, usage_from, yaml_get,
@@ -114,8 +114,8 @@ LOG_FILES = ("logs/agent.log", "logs/agent.log.1")
 _TS_RE = re.compile(r"^(\d{4}-\d\d-\d\d)")
 
 
-def log_count(pattern: str) -> tuple[int, str]:
-    """(matching lines in agent.log(.1), 'since DD.MM' — the real start of the window).
+def log_count(pattern: str) -> tuple[int | None, str]:
+    """(matching lines in agent.log(.1), 'since DD.MM' — the real start of the window). None = a log is there but cannot be read.
 
     STT lives outside tool telemetry, so the only source is the agent log whose
     window is its rotation (a week or two), not "30 days" — say so next to the number.
@@ -124,9 +124,9 @@ def log_count(pattern: str) -> tuple[int, str]:
     rx = re.compile(pattern)
     for name in reversed(LOG_FILES):
         p = home() / name
-        if not p.is_file():
-            continue
         try:
+            if not is_there(p):
+                continue
             with p.open(encoding="utf-8", errors="ignore") as fh:
                 for line in fh:
                     if first is None:
@@ -135,8 +135,10 @@ def log_count(pattern: str) -> tuple[int, str]:
                             first = m.group(1)
                     if rx.search(line):
                         total += 1
+        except FileNotFoundError:       # moved on to the next name a moment ago
+            continue
         except OSError:
-            pass
+            return None, ""
     since = ""
     if first:
         try:
@@ -1071,7 +1073,7 @@ def _cards(db, days: int) -> tuple[str, str, str]:
         )
 
     # ── auxiliary providers ──────────────────────────────────────────
-    amax = max(vision, stt, web, tts, img, 1)
+    amax = max(vision, stt or 0, web, tts, img, 1)
     vis_set = yaml_get("auxiliary.vision.provider")
     vis_prov = vis_set or _("provider per config")
     vis_bill = ((_("inside the primary subscription (images go native)") if is_sub else _("together with the main model")) if vis_set and recorded_id(vis_set) == pid
@@ -1081,7 +1083,7 @@ def _cards(db, days: int) -> tuple[str, str, str]:
         f'<div class="card"><div class="uhead"><h3>{esc(_("Auxiliary · recognition"))} · {esc(period)}</h3>'
         f'<span class="pill p-avail">{esc(_("not for decisions"))}</span></div>'
         + simple_bar(_("Vision / OCR") + f" · {vis_prov}", vision, amax, "var(--avail)")
-        + simple_bar((_("STT · speech · log {s}").format(s=stt_since)).rstrip(), stt, amax, "var(--brand)")
+        + simple_bar((_("STT · speech · log {s}").format(s=stt_since)).rstrip(), stt or 0, amax, "var(--brand)", "—" if stt is None else None)
         + simple_bar(_("Web · search + extract"), web, amax, "var(--ok)")
         + simple_bar(_("TTS · voice"), tts, amax, "var(--part)")
         + simple_bar(_("Images"), img, amax, "var(--no)")

@@ -42,7 +42,9 @@ else may import them without a check.
 - The defaults of Hermes, for the Config page inside it: `plugin_api.py` reads `DEFAULT_CONFIG` of `hermes_cli.config`, a module Hermes publishes for plugins, and
   hands it to the build on the standard input (`--defaults`, `cfg.defaults`). The build itself imports nothing of the core.
 - `unroot.py`: a build by root that gives its rights away; not in the plugin.
-- `whose.py`: whether the agent belongs to the user who builds.
+- `whose.py`: whether the agent belongs to the user who builds, and whether that user gets to it: `out_of_reach()` ends a build before it puts an empty page in the place of a good one,
+  `unreadable()` names in the log what is there but closed. What is printed as a command goes through `shlex.quote()`, and none is given for a path the agent may have chosen.
+- `is_there()` in `common.py`, not `Path.is_file()`, where a closed file must not look like none: since Python 3.14 the latter says False instead of raising.
 - `setting_notes.py`: what a setting of Hermes does, in one sentence, for the same page. Written here and checked against the code of Hermes; the contract
   test finds a setting that was renamed or dropped, not one whose meaning has changed.
 - `i18n.py`, `locales/*.json`: the English text is the key; `Style` is what a language does with numbers, dates, plurals and marks.

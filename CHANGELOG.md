@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.24.1 — 2027-01-01
+
+**What the build cannot read no longer looks as if there were nothing.** It concerns separate installations: pages built by root or by another user than that of Hermes, and slips in a path.
+
+- **A build by root says when the user of the agent does not get to the folder of the agent**, for example when Hermes runs in Docker and its folder lies in `/root` of the host. Since v0.22.0 such a build
+  ended with an error that explained nothing or, with a new Python, put empty pages in the place of the good ones and advised a `chown` that does not help. Now it ends with an error, names the folder
+  that is in the way and what to do, and leaves the last pages alone. The quota script says the same.
+- **No empty pages in the place of the good ones** in two more cases, which end with an error now: `HERMES_HOME` leads to a folder that is not there, or that holds only the cache an earlier build has made (a slip, or cron of root that does not know it and looks into
+  `/root/.hermes`), and a user who is neither root nor that of Hermes does not get to it.
+- **A settings file that was named has to be there.** With a slip in `--config` or `HERMES_DASHBOARD_CONFIG` the dashboard took other settings and said nothing. Now it ends with an error, so a build that ran by luck may stop: check the path in your crontab. The settings page still starts before there is a file.
+- **The history behind the arrows of the Overview is not lost any more** when `cache/dashboard-history.csv` cannot be read: a new file with one day took its place. The history of the money and of the quota was safe.
+- What is there but closed to the build is named in the log (`[access] …`): `state.db`, `config.yaml`, the logs, the cron jobs, `budgets.env`. A closed log of the agent no longer takes the whole section Usage away, and
+  speech recognition then shows a dash, not a zero. Without `state.db` the pages are still made, with dashes. A closed `config.yaml` no longer says that approvals are off.
+- Where the cache cannot be made, the log gives a command that makes it, not a `chown` of a folder that is not there; and no command at all where the cache is a link: the agent may have put it there, and
+  root would give away what it leads to.
+
 ## v0.24.0 — 2026-12-31
 
 **Speech recognition is on the Overview of everybody who speaks to the agent, with nothing to set.** In v0.23.0 the section waited for `speech.chains` in `dashboard.json`.

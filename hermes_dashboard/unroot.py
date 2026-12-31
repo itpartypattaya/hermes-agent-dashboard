@@ -21,6 +21,7 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import socket
 import struct
 import subprocess
@@ -43,7 +44,8 @@ PASSED = re.compile(r"PATH|LANG|LANGUAGE|LC_\w+|TZ|TERM|PYTHONIOENCODING|PYTHONU
                     r"|CODEX_WEEKLY_INPUT_BUDGET|CODEX_SUB_USD_MO|MODEL_MAIN")
 # Files an earlier build by root left in the cache, readable by root only, and what stands at the beginning of each. The agent
 # can move another file of root there, so the name alone proves nothing.
-LEFT = {"dashboard-usage.db": (b"SQLite format 3\0", b"kept_sessions"), "anthropic_cost.json": (b"{", b'"data_through"')}
+LEFT = {"dashboard-usage.db": (b"SQLite format 3\0", b"kept_sessions"), "anthropic_cost.json": (b"{", b'"data_through"'),
+        "provider-status.json": (b'{\n  "error": ', b'"asked_at"')}
 
 
 class Refused(Exception):
@@ -52,6 +54,10 @@ class Refused(Exception):
 
 class Impossible(Exception):
     """The pages cannot be made this way here; the text says why and what to do about it."""
+
+
+class Closed(Exception):
+    """The user of the agent has no right to what the build needs. The text is for the owner, and no traceback goes with it."""
 
 
 class Line:
@@ -295,6 +301,8 @@ def _child(cfg: Config, lang, out_dir: Path, agent: whose.Agent, make, line: Lin
         become(agent)
         _possible()
         line.say({"what": "ready"})
+        if closed := whose.out_of_reach(cfg.home):
+            raise Closed(closed)
         if not by_root:
             _may_write(out_dir)
         if cfg.ask_root:
@@ -312,6 +320,8 @@ def _child(cfg: Config, lang, out_dir: Path, agent: whose.Agent, make, line: Lin
     except Impossible as e:
         line.say({"what": "impossible", "why": str(e)})
         code = 0
+    except Closed as e:
+        print(f"[owner] {e}", file=sys.stderr)
     except BaseException:           # noqa: BLE001 — a copy of the parent must not go on as the parent
         traceback.print_exc()
     finally:
@@ -338,15 +348,19 @@ def _may_write(out_dir: Path) -> None:
     """Root does not do it instead: the agent could take the right away from itself, or put a link to a folder of root there."""
     there = next(p for p in (out_dir, *out_dir.parents) if p.exists())
     if not os.access(there, os.W_OK | os.X_OK):
-        raise PermissionError(f"paths.out_dir lies where that user can change it, but {there} is closed to him. Choose a folder outside, or, if {out_dir} "
-                              f"is a folder and no link, give it to him: chown -R {os.getuid()}:{os.getgid()} {out_dir}")
+        raise Closed(f"paths.out_dir lies where that user can change it, but {there} is closed to him. Choose a folder outside, or, if {out_dir} "
+                              f"is a folder and no link, give it to him: chown -R {os.getuid()}:{os.getgid()} {shlex.quote(str(out_dir))}")
 
 
 def _take_over(cfg: Config, line: Line, agent: whose.Agent) -> None:
     """A file of root in the cache can be neither read nor written any more: a copy of our own takes its place."""
     cache = cfg.cache
-    if not os.access(cache if cache.is_dir() else cfg.home, os.W_OK):
-        print(f"[owner] {cache} belongs to root: nothing can be kept there. Give it back: chown {agent.uid}:{agent.gid} {cache}", file=sys.stderr)
+    made = cache.is_dir()
+    if not os.access(cache if made else cfg.home, os.W_OK | os.X_OK):
+        what = f"chown -h {agent.uid}:{agent.gid}" if made else f"install -d -o {agent.uid} -g {agent.gid}"
+        # a link in this place may be the agent's: root would give away what it leads to
+        advice = "It is a link, look where it leads" if cache.is_symlink() else f"As root: {what} {shlex.quote(str(cache))}"
+        print(f"[owner] {agent.name} cannot write into {cache if made else cfg.home}: nothing can be kept in {cache}. {advice}", file=sys.stderr)
         return
     for name in LEFT:
         path = cache / name
