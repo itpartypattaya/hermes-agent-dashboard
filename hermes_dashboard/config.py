@@ -503,19 +503,24 @@ def speech_chain_error(chain) -> str:
 
 
 def find_config_path(explicit: str | None = None) -> Path | None:
-    cands = [explicit, os.environ.get("HERMES_DASHBOARD_CONFIG")]
-    home = Path(os.path.expanduser(os.environ.get("HERMES_HOME", "~/.hermes")))
-    cands.append(str(home / "dashboard" / "dashboard.json"))
-    for c in cands:
-        if c and Path(os.path.expanduser(c)).is_file():
-            return Path(os.path.expanduser(c))
-    return None
+    """A file somebody has named has to be there: with other settings the pages would show other numbers, or go to another folder."""
+    if named := explicit or os.environ.get("HERMES_DASHBOARD_CONFIG"):
+        return Path(os.path.expanduser(named))
+    path = Path(os.path.expanduser(os.environ.get("HERMES_HOME", "~/.hermes"))) / "dashboard" / "dashboard.json"
+    try:
+        os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError:             # it may be there: load_config() says that it cannot be read
+        pass
+    return path
 
 
-def load_config(explicit: str | None = None) -> Config:
+def load_config(explicit: str | None = None, may_be_new: bool = False) -> Config:
+    """`may_be_new`: the settings page makes the file with the first save."""
     p = find_config_path(explicit)
     data = {}
-    if p:
+    if p and not (may_be_new and not os.path.lexists(p)):
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:

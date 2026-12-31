@@ -202,8 +202,11 @@ def config_map_html(cfg: Config, lang: str) -> str:
     if py and Path(py).is_file():
         env = child_environment(cfg.home, {"HERMES_DASHBOARD_LANG": lang,
                                            "PYTHONPATH": str(Path(__file__).parent.parent)})
-        if cfg.path:
+        env.pop("HERMES_DASHBOARD_CONFIG", None)
+        if cfg.path and os.access(cfg.path, os.R_OK):
             env["HERMES_DASHBOARD_CONFIG"] = str(cfg.path)
+        elif cfg.path:          # root has read it for this build, the program goes without
+            print(f"[access] {cfg.path} cannot be read with the rights of the agent: Config is made with the default settings", file=sys.stderr)
         try:
             r = subprocess.run([py, "-c", START, "hermes_dashboard.gen_config"], env=env, capture_output=True,
                                text=True, timeout=120)
@@ -306,6 +309,8 @@ def _measured(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
 def _build_pages(cfg: Config, only_lang: str | None, out_dir: Path) -> list[Path]:
     for line in whose.warnings(cfg):
         print(f"[owner] {line}", file=sys.stderr)
+    for line in whose.unreadable(cfg):
+        print(f"[access] {line}", file=sys.stderr)
     if not cfg.data:        # the plugin reads one settings file, and this one may set any variable, a key included
         load_budgets_env(cfg)   # HERMES_DASHBOARD_QUOTA_ALERT_PCT etc. reach the collectors without a wrapper
     _warn_primary_mismatch(cfg)
@@ -537,6 +542,8 @@ def main(argv=None) -> int:
         except unroot.Impossible as e:
             sys.stderr.write(f"[owner] the pages are made by root as before v0.22, who reads and writes in the folder of the agent: {e}\n")
     if files is None:
+        if why := whose.out_of_reach(cfg.home) or any(out_dir.glob("*.html")) and not cfg.data and whose.left_by_us(cfg.home):
+            raise SystemExit(f"[build] no page is made, the last ones stay as they are: {why}")
         files = _make(cfg, a.lang, out_dir)
     if a.embedded and not files:
         return 1                # the plugin tells its reader why there is no new page

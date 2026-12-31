@@ -10,6 +10,7 @@ build the pages as the user of Hermes. Stdlib only.
 from __future__ import annotations
 
 import os
+import shlex
 import stat
 from functools import lru_cache
 from pathlib import Path
@@ -23,6 +24,9 @@ OF_THE_AGENT = ("state.db", "gateway_state.json", "config.yaml", "cron", "sessio
 # What a build starts or loads out of it, looked at together with the folders on the way there.
 STARTED = ("hermes-agent/venv/bin/python", "hermes-agent/venv/bin/hermes", "hermes-agent/venv/pyvenv.cfg", "hermes-agent/venv/lib",
            "hermes-agent/hermes_cli/__init__.py", "hermes-agent/hermes_cli/config.py", ".git/config")
+# What most of the numbers come from, for unreadable().
+READ = ("state.db", "config.yaml", "gateway_state.json", "memory_store.db", "logs", "logs/agent.log", "logs/agent.log.1", "logs/errors.log", "logs/errors.log.1",
+        "logs/gateway.log", "cron", "cron/jobs.json", "cron/executions.db", "memories", "skills", "plugins", "dashboard")
 
 
 def _me() -> int | None:
@@ -152,6 +156,44 @@ def agent_of(cfg: Config) -> Agent | None:
         gid, home, name = st.st_gid, str(cfg.home), f"uid {st.st_uid}"
         groups = {gid}
     return Agent(st.st_uid, gid or 65534, home, name, frozenset(groups))       # never the group of root
+
+
+def out_of_reach(home: Path) -> str:
+    """Why whoever builds does not get to the folder of the agent, "" = he does. In Docker the container brings the agent there, on the
+    host the folder may lie in /root; and cron of root without HERMES_HOME looks into /root/.hermes. The pages would come out empty and take
+    the place of the last good ones."""
+    if _me() is not None:
+        for part, _above in _way(home):
+            if os.path.lexists(part) and not os.path.islink(part) and not os.access(part, os.X_OK):       # what a link leads to comes next
+                # no command: the agent may have chosen where the way goes, and whoever reads this is root
+                return (f"{shlex.quote(str(part))} is closed to uid {_me()}, so nothing can be read in {shlex.quote(str(home))}. Move or bind-mount the folder of the agent to "
+                        "where that user gets, and name that place in HERMES_HOME or paths.hermes_home")
+    return "" if os.path.isdir(home) else f"there is no folder {shlex.quote(str(home))}. Name the one of Hermes in HERMES_HOME or paths.hermes_home"
+
+
+def left_by_us(home: Path) -> str:
+    """Earlier versions made a folder where HERMES_HOME led by a slip, with nothing but their cache in it. A new Hermes has an empty one, and gets its pages."""
+    if not os.path.lexists(home / "cache") or any(os.path.lexists(home / name) for name in (*OF_THE_AGENT, *READ)):
+        return ""
+    return f"nothing of Hermes is in {shlex.quote(str(home))}, only the cache of the dashboard. Name the right folder in HERMES_HOME or paths.hermes_home"
+
+
+def unreadable(cfg: Config) -> list[str]:
+    """What is there and closed to whoever builds: on the page it looks as if there were none. What lies in a closed folder is not seen, the folder is named."""
+    budgets = [] if cfg.data else [cfg.path_in_home(cfg.get("paths.budgets_env", "dashboard/budgets.env"))]
+    return [f"{path} cannot be read by uid {_me()}: the pages are made without it, and what comes from it is missing there or is the default"
+            for path in (*(cfg.home / name for name in READ), *budgets)
+            if os.path.lexists(path) and not _broken(path) and not os.access(path, os.R_OK | (os.X_OK if os.path.isdir(path) else 0))]
+
+
+def _broken(link) -> bool:
+    try:
+        os.stat(link)
+    except FileNotFoundError:
+        return True
+    except OSError:             # it leads to where this user does not get
+        pass
+    return False
 
 
 def can_change(path, agent: Agent) -> bool:

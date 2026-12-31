@@ -25,6 +25,7 @@ import math
 import os
 import re
 import sqlite3
+import stat
 import tempfile
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -52,6 +53,20 @@ def read_text_safe(path: Path, default: str = "") -> str:
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return default
+
+
+def is_there(path: Path) -> bool:
+    """A file, and no pipe that is opened for ever. A closed folder on the way raises: Path.is_file() did so too until Python 3.14, which says False."""
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
+def config_is_readable() -> bool:
+    """yaml_get() gives the same "" for a setting that is not made and for a file that is closed."""
+    path = home() / "config.yaml"
+    return os.path.isfile(path) and os.access(path, os.R_OK)
 
 
 def atomic_write(target: Path, data, mode: int = 0o644) -> None:

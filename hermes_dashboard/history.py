@@ -10,9 +10,11 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+from .common import is_there
 from .i18n import number
 
 def _hist_path() -> Path:
@@ -30,11 +32,12 @@ FIELDS = {
 COLS = ["date"] + list(FIELDS)
 
 
-def _load() -> list[dict]:
-    if not _hist_path().is_file():
-        return []
+def _load() -> list[dict] | None:
+    """None = the file is there but cannot be read."""
     rows: list[dict] = []
     try:
+        if not is_there(_hist_path()):
+            return []
         with _hist_path().open(encoding="utf-8", errors="replace") as fh:
             first = fh.readline()
             fh.seek(0)
@@ -46,7 +49,7 @@ def _load() -> list[dict]:
                     if len(parts) >= 2 and parts[0]:
                         rows.append({"date": parts[0], "facts": parts[1]})
     except OSError:
-        return []
+        return None
     return rows
 
 
@@ -122,11 +125,15 @@ def update(values: dict) -> dict[str, tuple]:
     """Record today's values, return {field: (today, a week ago)}: numbers, which every language writes its own way."""
     rows = _load()
     today = date.today().isoformat()
-    rows = _update(rows, today, values)
-    try:
-        _write(rows)
-    except OSError:
-        pass
+    if rows is None:
+        print(f"[history] {_hist_path()} cannot be read and is left as it is", file=sys.stderr)
+        rows = []
+    else:
+        rows = _update(rows, today, values)
+        try:
+            _write(rows)
+        except OSError as e:
+            print(f"[history] the numbers of today were not saved ({type(e).__name__})", file=sys.stderr)
     return {key: (_num(values.get(key)), _old_value(rows, key, today)) for key in FIELDS}
 
 

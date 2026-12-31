@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import time
 
-from .common import duration, esc, home, yaml_get
+from .common import config_is_readable, duration, esc, home, yaml_get
 from .i18n import _, pl
 
 KINDS = ("memory", "skills")
@@ -21,7 +21,7 @@ def collect(now: float | None = None) -> dict | None:
     No folder is a real zero: Hermes creates it together with the first staged edit.
     """
     now = time.time() if now is None else now
-    known = (home() / "config.yaml").is_file()
+    known = config_is_readable()
     out = {}
     for kind in KINDS:
         folder, born = home() / "pending" / kind, []
