@@ -501,15 +501,15 @@ class State:
         self.build_running = True
 
         def run():
-            cmd = [sys.executable, "-c", START, "hermes_dashboard.build"]
-            env = child_environment(self.cfg.home, {"PYTHONPATH": str(Path(__file__).parent.parent)})
-            if os.path.lexists(self.cfg_path()):
-                cmd += ["--config", str(self.cfg_path())]
-            else:                       # nothing is saved yet
-                env.pop("HERMES_DASHBOARD_CONFIG", None)
             tries = 0
             while True:
                 self.build_again = False
+                cmd = [sys.executable, "-c", START, "hermes_dashboard.build"]
+                env = child_environment(self.cfg.home, {"PYTHONPATH": str(Path(__file__).parent.parent)})
+                if os.path.lexists(self.cfg_path()):
+                    cmd += ["--config", str(self.cfg_path())]
+                else:                       # nothing is saved yet, but may be before the next turn
+                    env.pop("HERMES_DASHBOARD_CONFIG", None)
                 try:
                     r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=600)
                     self.build_failed = r.returncode != 0

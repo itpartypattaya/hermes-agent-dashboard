@@ -116,6 +116,26 @@ class ASlipInAPath(SetupCase):
             self.assertEqual(json.loads(new.read_text(encoding="utf-8")), {"agent": {"name": "New"}})
             self.assertEqual(rebuilt()[-2:], ["--config", str(new)])
 
+    def test_the_first_save_during_a_build_is_in_the_next_one(self):
+        new = self.outside / "new" / "dashboard.json"
+        with contextlib.redirect_stderr(io.StringIO()):
+            state = settings.State(config.load_config(str(new), may_be_new=True))
+        commands = []
+
+        def ran(cmd, **_kw):
+            commands.append(list(cmd))
+            if len(commands) == 1:              # the owner saves and asks for a build while this one is at work
+                self.assertIsNone(state.save_config_raw('{"agent": {"name": "New"}}'))
+                state.rebuild()
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch.object(settings.subprocess, "run", ran):
+            state.rebuild()
+            end = time.time() + 10
+            while (state.build_running or len(commands) < 2) and time.time() < end:
+                time.sleep(0.01)
+        self.assertNotIn("--config", commands[0])
+        self.assertEqual(commands[1][-2:], ["--config", str(new)])
+
     def test_settings_in_the_usual_place_that_cannot_be_read(self):
         """Not named, but there: the defaults would lead to other pages."""
         (self.home / "dashboard").mkdir()
