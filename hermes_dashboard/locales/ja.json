@@ -1953,5 +1953,6 @@
   "when the service above fails on a voice message, if it is installed": "上のサービスが音声メッセージに失敗したとき（インストール済みの場合）",
   "taken by Hermes": "Hermes が選択",
   "By a model that is no longer in the chain: {n}.": "すでにチェーンにないモデルによるもの：{n}。",
-  "A long recording is counted by its parts.": "長い録音は分割された部分ごとに数えます。"
+  "A long recording is counted by its parts.": "長い録音は分割された部分ごとに数えます。",
+  "The service chosen at that time failed and Whisper stood in: {n}.": "当時選択されていたサービスが失敗し、Whisper が代行：{n}。"
 }

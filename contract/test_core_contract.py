@@ -458,7 +458,8 @@ class WhatHermesSaysAboutItsKeys(unittest.TestCase):
                               (run_inbound_transcription, gen_speech.NOBODY + "%s: %s")):
             with self.subTest(words=words):
                 self.assertIn(words, inspect.getsource(module))
-        self.assertEqual(settings.BUILTIN_STT_PROVIDERS, frozenset(gen_speech.CORE))
+        self.assertEqual(settings.BUILTIN_STT_LABELS, gen_speech.CORE)
+        self.assertIn('f"{log_label} STT error (HTTP {exc.status_code})', inspect.getsource(cloud))
         self.assertNotIn("provider", DEFAULT_CONFIG["stt"], "nothing is chosen until the owner does")
         self.assertTrue(DEFAULT_CONFIG["stt"]["local"]["model"])
 

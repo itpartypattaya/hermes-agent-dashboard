@@ -1953,5 +1953,6 @@
   "when the service above fails on a voice message, if it is installed": "上面的服務處理語音訊息失敗時使用（需已安裝）",
   "taken by Hermes": "由 Hermes 選用",
   "By a model that is no longer in the chain: {n}.": "由已不在鏈條中的模型辨識：{n}。",
-  "A long recording is counted by its parts.": "長錄音按分段計數。"
+  "A long recording is counted by its parts.": "長錄音按分段計數。",
+  "The service chosen at that time failed and Whisper stood in: {n}.": "當時所選的服務失敗，由 Whisper 接手：{n}。"
 }

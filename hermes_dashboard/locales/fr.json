@@ -1953,5 +1953,6 @@
   "when the service above fails on a voice message, if it is installed": "quand le service ci-dessus échoue sur un message vocal, s’il est installé",
   "taken by Hermes": "choisi par Hermes",
   "By a model that is no longer in the chain: {n}.": "Par des modèles qui ne sont plus dans la chaîne : {n}.",
-  "A long recording is counted by its parts.": "Un long enregistrement est compté par parties."
+  "A long recording is counted by its parts.": "Un long enregistrement est compté par parties.",
+  "The service chosen at that time failed and Whisper stood in: {n}.": "Le service choisi à ce moment-là a échoué et Whisper l’a remplacé : {n}."
 }

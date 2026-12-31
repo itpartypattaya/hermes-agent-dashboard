@@ -1996,5 +1996,6 @@
   "when the service above fails on a voice message, if it is installed": "если сервис выше не справился с голосовым и Whisper установлен",
   "taken by Hermes": "выбран самим Hermes",
   "By a model that is no longer in the chain: {n}.": "Моделями, которых в цепочке уже нет: {n}.",
-  "A long recording is counted by its parts.": "Длинная запись считается по частям."
+  "A long recording is counted by its parts.": "Длинная запись считается по частям.",
+  "The service chosen at that time failed and Whisper stood in: {n}.": "Выбранный тогда сервис отказал, и ответил Whisper: {n}."
 }

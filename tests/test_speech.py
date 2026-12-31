@@ -332,6 +332,35 @@ class WithoutAnySetting(Speech):
         self.assertEqual(self.names(), ["Whisper on this machine"])
         self.assertIn("Nothing is chosen", text(self.html()))
 
+    def test_a_failure_of_the_service_before_is_not_one_of_today(self):
+        """The core does not write which service has failed. OpenAI did, Whisper stood in, and then the owner chose Groq."""
+        failed = "Configured STT failed for /x/v.ogg; recovered with local STT"
+        by_whisper = "Transcribed v.ogg via local whisper (small, lang=en, 3.0s audio)"
+        for before in ([], [(9, "Transcribed v.ogg via openai (whisper-1, 4 chars)")]):
+            with self.subTest(before=before):
+                self.log(*before, (5, by_whisper), (5, failed))
+                self.assertNotIn("refused", self.rows()[0])
+                self.assertIn("chosen at that time failed and Whisper stood in: 1", text(self.html()))
+
+    def test_a_failure_that_names_its_service(self):
+        said = "Voice transcription failed for /x/v.ogg: {} STT error (HTTP 401): no"
+        self.log((2, said.format("OpenAI")))
+        self.assertNotIn("refused", self.rows()[0], "it was OpenAI, and Groq is chosen")
+        self.assertIn("Not recognised by any model: 1", text(self.html()))
+        self.log((2, said.format("Groq")))
+        self.assertRegex(self.rows()[0], r"refused .*key")
+        self.yaml("stt:\n  provider: gemini\n")
+        self.log((2, said.format("Google Gemini")))
+        self.assertRegex(self.rows()[0], r"refused .*key")
+
+    def test_who_was_never_understood_sees_that(self):
+        """Nothing is chosen and no voice message has ever been recognised: the one who needs the card most."""
+        self.yaml("model:\n  default: x\n")
+        self.log((2, "Voice transcription failed for /x/v.ogg: No STT provider available"), (1, "Voice transcription failed for /x/w.ogg: No STT provider available"))
+        shown = text(self.html())
+        self.assertIn("Nothing is chosen", shown)
+        self.assertIn("Not recognised by any model: 2", shown)
+
     def test_no_empty_card_where_speech_is_off_or_the_config_is_broken(self):
         for broken in ("stt:\n  enabled: false\n  provider: groq\n", "stt: [\n"):
             with self.subTest(broken):

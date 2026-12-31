@@ -22,8 +22,9 @@ from .i18n import _, date_fmt
 
 LOGS = ("logs/agent.log.3", "logs/agent.log.2", "logs/agent.log.1", "logs/agent.log")     # hermes_logging.py keeps no more
 _LAST, _TAKEN, _HERE = object(), object(), object()       # what this module says by itself, see _words()
-# speech/transcription/settings.py, BUILTIN_STT_LABELS: who writes a line into the log. A plugin does not
-CORE = ("local", "local_command", "groq", "openai", "mistral", "xai", "elevenlabs", "deepinfra", "gemini")
+# speech/transcription/settings.py, BUILTIN_STT_LABELS: who writes a line into the log, and how a failure names it. A plugin does not
+CORE = {"local": "Local Whisper", "local_command": "Local command", "groq": "Groq", "openai": "OpenAI", "mistral": "Mistral Voxtral", "xai": "xAI",
+        "elevenlabs": "ElevenLabs Scribe", "deepinfra": "DeepInfra", "gemini": "Google Gemini"}
 NAMES = {**PROV_NAME, "mistral": "Mistral", "xai": "xAI", "elevenlabs": "ElevenLabs", "deepinfra": "DeepInfra"}
 # speech/transcription/*.py: how the core calls them in "Transcribed <file> via <words> (", where it is not by the id
 IN_LOG = {"groq api": "groq", "mistral api": "mistral", "xai grok stt": "xai", "elevenlabs scribe": "elevenlabs", "local whisper": "local",
@@ -31,6 +32,7 @@ IN_LOG = {"groq api": "groq", "mistral api": "mistral", "xai grok stt": "xai", "
 ANSWERED = re.compile(r"Transcribed .* via (?:command STT provider '([^']*)'|([\w .-]+?)) \(")
 RECOVERED = "Configured STT failed for "            # gateway/run_inbound_transcription.py: and Whisper on this machine did it
 NOBODY = "Voice transcription failed for "
+FAILED = re.compile(r".*?: ([\w ]+) STT error \(HTTP ")         # cloud.py: the only failure that says whose it is
 
 
 # ── what is known ─────────────────────────────────────────────────────
@@ -89,24 +91,34 @@ def _by_owner(rx, names: list[str]):
 
 
 def _by_core(first: str):
-    """The same of the words of Hermes itself. A refusal there is always one of the chosen service."""
+    """The same of the words of Hermes itself. Most failures there do not say of which service, and the owner may have chosen another one since:
+    they are put to `first` where it was the last service to answer before them, else to None."""
+    ids, last = {label.lower(): i for i, label in CORE.items()}, [""]
+
     def read(said: str):
         m = ANSWERED.match(said)
         if m:
             who = (m[1] or m[2]).lower()
-            return IN_LOG.get(who, who), {}
+            who = IN_LOG.get(who, who)
+            if who != "local" or first == "local":
+                last[0] = who
+            return who, {}
+        whose = first if first and last[0] == first else None
         if said.startswith(RECOVERED):
-            return None, {first: ""}
-        return ("", {first: provider_log.why(said)}) if said.startswith(NOBODY) else None
+            return None, {whose: ""}
+        if not said.startswith(NOBODY):
+            return None
+        named = FAILED.match(said)
+        return "", {ids.get(named[1].lower()) if named else whose: provider_log.why(said)}
     return read
 
 
 def _read_log(read, names: list[str] | None) -> dict | None:
     """{"since", "count": {name: answers}, "refused": {name: (when, why)}, "last": (name, when), "nobody": times, "gone": answers of who is
-    not in the chain}; None = there is no log to read. Without `names` everybody who has answered is counted. "refused" is only who has not
+    not in the chain, "stood_in": failures nobody knows whose, after which Whisper answered}; None = there is no log to read. Without `names` everybody who has answered is counted. "refused" is only who has not
     answered since. What came later is told by the order of the lines: several fit into a second."""
     since = None
-    out: dict = {"count": dict.fromkeys(names or (), 0), "refused": {}, "last": None, "nobody": 0, "gone": 0}
+    out: dict = {"count": dict.fromkeys(names or (), 0), "refused": {}, "last": None, "nobody": 0, "gone": 0, "stood_in": 0}
     for name in LOGS:
         try:
             with (home() / name).open(encoding="utf-8", errors="replace") as fh:
@@ -127,6 +139,8 @@ def _read_log(read, names: list[str] | None) -> dict | None:
                         out["count"][who] = out["count"].get(who, 0) + 1
                         out["last"] = (who, at)
                         out["refused"].pop(who, None)
+                    if who is None and None in refused:
+                        out["stood_in"] += 1
                     for n, why in refused.items():
                         if n in out["count"]:
                             out["refused"][n] = (at, why)
@@ -151,7 +165,7 @@ def collect(cfg: Config) -> list[dict]:
             log = recall(("speech-log", "", state, *names), lambda: _read_log(_by_core(names[0] if names else ""), names if steps else None))
             if state == "auto" and log:     # whom Hermes took is known only from what it wrote down
                 steps = [{**_step({"name": n}, about), "role": _TAKEN, **({"name": _HERE} if n == "local" else {})} for n in sorted(log["count"], key=log["count"].get, reverse=True)]
-        if not wanted and not steps:        # nobody speaks to this agent, or nothing is known: no reason for a card nobody asked for
+        if not (wanted or steps or log and log["nobody"]):      # nobody speaks to this agent, or nothing is known: no reason for a card
             continue
         chains.append({"title": said.get("title"), "note": said.get("note"), "steps": steps, "state": state, "live": live, "log": log,
                        "asked": asked, "core": core and not pattern})
@@ -212,6 +226,7 @@ def _foot(chain: dict) -> list[str]:
             said.append(_("Counted from the log, since {d}.").format(d=since)
                         + (" " + _("Not recognised by any model: {n}.").format(n=log["nobody"]) if log["nobody"] else "")
                         + (" " + _("By a model that is no longer in the chain: {n}.").format(n=log["gone"]) if log["gone"] else "")
+                        + (" " + _("The service chosen at that time failed and Whisper stood in: {n}.").format(n=log["stood_in"]) if log["stood_in"] else "")
                         + (" " + _("A long recording is counted by its parts.") if chain["core"] else ""))
     elif chain["asked"]:
         said.append(_("Who answers is not known: the log could not be read."))
