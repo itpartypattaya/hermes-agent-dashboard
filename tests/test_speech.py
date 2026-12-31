@@ -405,10 +405,13 @@ class InsideHermes(Speech):
         self.assertNotIn("Sound of a video", text(self.html()))
 
     def test_a_broken_file_beside_does_not_take_the_page(self):
-        for beside in ("{", "[]", '{"speech": "x"}', '{"speech": {"chains": "x"}}', '{"speech": {"chains": ["x"]}}', None):
+        for beside, card in (("{", True), ("[]", True), ('{"speech": "x"}', True), (None, True), ('{"speech": {"chains": "x"}}', False), ('{"speech": {"chains": ["x"]}}', False)):
             with self.subTest(beside=beside):
                 self.load(None, beside)
-                self.html()
+                page = self.page()
+                self.assertIn("Sessions · 7 days", page)
+                self.assertEqual("OpenAI whisper-1" in page.split("Speech recognition")[-1] and "Voice messages" in page, card,
+                                 "without a word about speech in that file the card of everybody is there")
 
 
 class TheSettings(Speech):
