@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.24.2 — 2027-01-01
+
+**The dates on the pages are those of the owner.** With an owner who lives by another clock than the server, four of them could be a day off for some hours: far east of it at night and in the morning, west of it in the evening.
+
+- The snapshot date of the capability map, which was that of UTC, and the date the rules file was updated, which was that of the machine or of who made the commit.
+- The time of the commit on the Config tab, which was that of the machine. It is right also where `dashboard.json` gives only the name of a zone.
+- The day under which the numbers behind the arrows of the Overview are kept in `cache/dashboard-history.csv`. Rows already written stay as they are, so a comparison with last week can be off by a day for a week.
+- For those who run the tests: four of them failed by the moment they were started, two of these in the first quarter of an hour after midnight UTC.
+
 ## v0.24.1 — 2027-01-01
 
 **What the build cannot read no longer looks as if there were nothing.** It concerns separate installations: pages built by root or by another user than that of Hermes, and slips in a path.
