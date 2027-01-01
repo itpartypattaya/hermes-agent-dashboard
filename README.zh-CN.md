@@ -321,7 +321,11 @@ EOF
 `CODEX_WEEKLY_INPUT_BUDGET` / `CODEX_SUB_USD_MO`；`HERMES_DASHBOARD_QUOTA_ALERT_PCT` 由配额采集器的 `--alert` 模式读取。保存时只改写你修改过的行；
 浏览器只能提交普通数字，且不能使用 shell 自身使用的名称（`PATH`、`HOME`…），因为任何 `source` 该文件的程序都会执行它。
 
-安全性：每个 POST 都需要启动时生成的 CSRF 令牌和同主机的 Origin；**只会写入表单 schema 中声明的路径**，因此未知字段名无法注入键；
+安全性：页面**只在它认识的地址上打开**，否则在同一台机器的浏览器中打开的外部网站可能冒充它（DNS rebinding）。它认识 `localhost`、任何 IP 地址，以及不带端口的域名：
+`examples/nginx.conf` 中的 Web 服务器正是这样传递你的域名，因此无需任何设置。如果你通过带端口的名称打开（`http://nas.lan:8648/`，或使用非常用端口的代理），
+页面会返回 `403` 并提示该写什么：把它的完整地址写入 `dashboard.json` 的 `paths.settings_url`。
+
+每个 POST 都需要启动时生成的 CSRF 令牌和同主机的 Origin；**只会写入表单 schema 中声明的路径**，因此未知字段名无法注入键；
 数字会经过校验（输入错误会被拒绝，而不是悄悄存成 `0`）；`dashboard.json` 和 `budgets.env` 在被替换前会先备份；“重建”只运行一条固定命令；
 上传有大小限制，且内容必须像成本导出文件。**构建运行哪些程序、读取和写入哪些文件，不由浏览器决定**：`paths.hermes_home`、`out_dir`、
 `venv_python`、`hermes_cli`、`node`、`budgets_env`、`history_csv`、`config_descriptions`、`memory_map.plugin_dir`、`python`、`store`、
