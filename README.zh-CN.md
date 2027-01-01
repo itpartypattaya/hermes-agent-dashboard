@@ -318,7 +318,7 @@ EOF
 
 `budgets.env` 是由 `KEY=value` 行组成的普通 shell 文件：构建会将其加载到环境中（已导出的变量优先），因此仪表盘和任何 `source` 该文件的告警 cron
 使用的是同一组数字。它们是**参考值，不是限额**。每周进度条和订阅价格以 `dashboard.json` 为准；仅当配置中的数字为 `0` 时，才使用
-`CODEX_WEEKLY_INPUT_BUDGET` / `CODEX_SUB_USD_MO`；`HERMES_DASHBOARD_QUOTA_ALERT_PCT` 由配额采集器的 `--alert` 模式读取。保存时只改写值；
+`CODEX_WEEKLY_INPUT_BUDGET` / `CODEX_SUB_USD_MO`；`HERMES_DASHBOARD_QUOTA_ALERT_PCT` 由配额采集器的 `--alert` 模式读取。保存时只改写你修改过的行；
 浏览器只能提交普通数字，且不能使用 shell 自身使用的名称（`PATH`、`HOME`…），因为任何 `source` 该文件的程序都会执行它。
 
 安全性：每个 POST 都需要启动时生成的 CSRF 令牌和同主机的 Origin；**只会写入表单 schema 中声明的路径**，因此未知字段名无法注入键；

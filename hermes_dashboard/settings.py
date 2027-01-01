@@ -59,6 +59,8 @@ LOCK_WAIT_S = 5
 from .collectors.anthropic_cost import CSV_SUFFIX as CSV_NAME   # one convention, one place
 KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ENV_LINE_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
+# As the shell has it: a # begins a comment after a space and outside of quotes
+ENV_VALUE_RE = re.compile(r"""((?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^'"\\])*?)(\s+#.*)?""")
 
 
 # Settings that decide which program the build starts, which file it opens and where
@@ -320,15 +322,14 @@ def _rows(fields: dict[str, str], prefix: str) -> list[int] | None:
 # ── budgets.env ─────────────────────────────────────────────────────────
 
 def parse_env(text: str) -> list[dict]:
-    """Ordered lines: {'kind': 'kv'|'raw', ...}. Comments and blanks are preserved."""
+    """Ordered lines: {'kind': 'kv'|'raw', 'text': the line as it is, ...}. A "comment" keeps the spaces before it."""
     out = []
     for line in text.splitlines():
         m = ENV_LINE_RE.match(line)
         if m:
-            rest = m.group(2)
-            val, _sep, comment = rest.partition("#")
-            out.append({"kind": "kv", "key": m.group(1), "value": val.strip(),
-                        "comment": ("#" + comment) if _sep else ""})
+            parts = ENV_VALUE_RE.fullmatch(m.group(2))      # None: a quote is open, the value goes on in the next line
+            value, comment = parts.groups("") if parts else (m.group(2), "")
+            out.append({"kind": "kv", "text": line, "key": m.group(1), "value": value.strip(), "comment": comment})
         else:
             out.append({"kind": "raw", "text": line})
     return out
@@ -338,14 +339,13 @@ def render_env(lines: list[dict], values: dict[str, str], extra: list[tuple[str,
     out = []
     seen = set()
     for ln in lines:
-        if ln["kind"] == "raw":
-            out.append(ln["text"])
-            continue
-        key = ln["key"]
-        seen.add(key)
-        val = values.get(key, ln["value"])
-        pad = "   " if ln["comment"] else ""
-        out.append(f"{key}={val}{pad}{ln['comment']}".rstrip())
+        if ln["kind"] == "kv":
+            seen.add(ln["key"])
+            val = values.get(ln["key"], ln["value"])
+            if val != ln["value"]:
+                out.append(f"{ln['key']}={val}{ln['comment']}")
+                continue
+        out.append(ln["text"])
     for key, val in extra:
         if key and key not in seen:
             out.append(f"{key}={val}")
@@ -407,7 +407,7 @@ class State:
     def save_settings(self, fields: dict[str, str]) -> str | None:
         p = self.cfg_path()
         try:
-            data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+            data = json.loads(p.read_text(encoding="utf-8-sig")) if p.is_file() else {}
         except ValueError as e:
             return f"the current dashboard.json is not valid JSON ({e}) — fix it on disk first"
         if not isinstance(data, dict):
@@ -450,7 +450,7 @@ class State:
     @staticmethod
     def _on_disk(p: Path) -> dict:
         try:
-            data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+            data = json.loads(p.read_text(encoding="utf-8-sig")) if p.is_file() else {}
         except ValueError:
             data = {}
         return data if isinstance(data, dict) else {}
@@ -853,7 +853,7 @@ def _files(state: State, lang: str, cfg: Config, raw_text: str) -> str:
     for ln in parse_env(bp.read_text(encoding="utf-8") if bp.is_file() else ""):
         if ln["kind"] == "kv":
             unit, help_txt = BUDGET_HELP.get(ln["key"], ("", ""))
-            hint = e(_(help_txt)) if help_txt else e(ln["comment"].lstrip("# ").strip())
+            hint = e(_(help_txt)) if help_txt else e(ln["comment"].strip().lstrip("# "))
             rows += (f'<div class="fld narrow"><label for="{_ident("budget." + ln["key"])}">{e(ln["key"])}</label><div class="fctl">'
                      + _input("budget." + ln["key"], ln["value"], form="") + (f'<span class="funit">{e(_(unit))}</span>' if unit else "")
                      + f'</div><div class="fhint">{hint}</div></div>')
@@ -887,7 +887,7 @@ def build_page(state: State, lang: str, host: dict) -> str:
     cfg, e = state.cfg, esc
     p = state.cfg_path()
     data = state._on_disk(p)
-    raw_text = p.read_text(encoding="utf-8") if p.is_file() else "{}\n"
+    raw_text = p.read_text(encoding="utf-8-sig") if p.is_file() else "{}\n"
     asked_hermes = gen_usage.without_price()
     unpriced = asked_hermes or []
     said = summaries(cfg, unpriced, asked_hermes is not None)
