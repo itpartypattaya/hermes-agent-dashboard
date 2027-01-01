@@ -1943,6 +1943,7 @@
   "The order is written in the settings of the dashboard, not read from the agent.": "この順序はダッシュボードの設定に書かれたもので、エージェントから読み取ったものではありません。",
   "There is no reserve: when this model fails, the speech stays without a text.": "予備はありません。このモデルが失敗すると、音声はテキストになりません。",
   "Who answers is not known: the log could not be read.": "誰が応答しているかは不明です。ログを読み取れませんでした。",
+  "Who answers is not known: there is no log of the agent, or it is empty.": "誰が応答しているかは不明です。エージェントのログがないか、空です。",
   "goes first": "最初に使用",
   "recognised": "認識済み",
   "refused {t}": "{t} に拒否",

@@ -1986,6 +1986,7 @@
   "The order is written in the settings of the dashboard, not read from the agent.": "Порядок записан в настройках дашборда, а не прочитан у агента.",
   "There is no reserve: when this model fails, the speech stays without a text.": "Запасной нет: если эта модель не сработает, речь останется без текста.",
   "Who answers is not known: the log could not be read.": "Кто отвечает, неизвестно: журнал не прочитался.",
+  "Who answers is not known: there is no log of the agent, or it is empty.": "Кто отвечает, неизвестно: журнала агента нет или он пуст.",
   "goes first": "идёт первой",
   "recognised": "распознано",
   "refused {t}": "отказала {t}",

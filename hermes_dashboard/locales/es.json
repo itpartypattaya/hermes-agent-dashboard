@@ -1943,6 +1943,7 @@
   "The order is written in the settings of the dashboard, not read from the agent.": "El orden está escrito en los ajustes del panel, no se lee del agente.",
   "There is no reserve: when this model fails, the speech stays without a text.": "No hay reserva: si este modelo falla, la voz se queda sin texto.",
   "Who answers is not known: the log could not be read.": "No se sabe quién responde: no se pudo leer el registro.",
+  "Who answers is not known: there is no log of the agent, or it is empty.": "No se sabe quién responde: no hay registro del agente o está vacío.",
   "goes first": "va primero",
   "recognised": "reconocidos",
   "refused {t}": "rechazó {t}",

@@ -1976,6 +1976,7 @@
   "The order is written in the settings of the dashboard, not read from the agent.": "此顺序写在仪表盘的设置中，并非从智能体读取。",
   "There is no reserve: when this model fails, the speech stays without a text.": "没有备用：此模型失败时，语音就没有文字。",
   "Who answers is not known: the log could not be read.": "不知道由谁回答：无法读取日志。",
+  "Who answers is not known: there is no log of the agent, or it is empty.": "不知道由谁回答：没有智能体的日志，或日志为空。",
   "goes first": "首选",
   "recognised": "已识别",
   "refused {t}": "{t} 拒绝",
