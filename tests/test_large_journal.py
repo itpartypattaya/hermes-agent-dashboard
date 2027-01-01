@@ -81,10 +81,10 @@ class AnAgentAtWork(JournalCase):
     def test_and_the_next_build_asks_anew(self):
         self.use({**self.conf, "i18n": {"languages": ["en"]}, "views": {"connectors": False, "config_map": False}})
 
-        def messages() -> str:
+        def messages() -> str:          # of the whole year: a day may end between two builds
             with mock.patch.object(build, "run_collectors"), contextlib.redirect_stderr(io.StringIO()):
                 build.build_all(self.cfg, out_dir=self.home / "out")
-            return re.search(r'id="year".*?class="yrt">[^:]*: (\d+)', (self.home / "out" / "index.html").read_text(encoding="utf-8"), re.S)[1]
+            return re.search(r'id="year".*?<div class="uml">Requests</div><div class="umv">(\d+)', (self.home / "out" / "index.html").read_text(encoding="utf-8"), re.S)[1]
         before = int(messages())
         self.message("new", 0, "assistant", finish_reason="stop")
         self.assertEqual(int(messages()), before + 1)
