@@ -642,12 +642,12 @@ class WhoseNameIsIt(Case):
         self.assertEqual(self.ask(None, "/health")[0], 200)
 
     def test_the_owner_is_told_what_to_write_and_it_works_at_once(self):
-        name = f"nas.lan:{self.port}"
-        status, said = self.ask(name)
-        self.assertEqual(status, 403)
-        address = re.search(r'"settings_url": "([^"]+)"', said)[1]
-        self.path.write_text(json.dumps({"agent": {"name": "Ours"}, "paths": {"settings_url": address}}), encoding="utf-8")
-        self.assertOpen(name, "Mine")
+        for n, name in enumerate((f"nas.lan:{self.port}", f"nas.home.:{self.port}")):      # the dot of a full name belongs to it
+            status, said = self.ask(name)
+            self.assertEqual(status, 403)
+            address = re.search(r'"settings_url": "([^"]+)"', said)[1]
+            self.path.write_text(json.dumps({"agent": {"name": "Ours"}, "paths": {"settings_url": address}}), encoding="utf-8")
+            self.assertOpen(name, f"Mine {n}")
         self.assertClosed(f"evil.example:{self.port}")
 
     def test_it_is_told_in_the_language_of_the_dashboard(self):

@@ -1093,7 +1093,8 @@ class Handler(BaseHTTPRequestHandler):
             if name and port in (None, *USUAL_PORTS) and self.server.server_address[1] not in USUAL_PORTS:
                 return True
             self.state.sync()           # the owner may have just written it there
-            return bool(name) and name == urlparse(str(self.state.cfg.get("paths.settings_url", ""))).hostname
+            ours = urlparse(str(self.state.cfg.get("paths.settings_url", ""))).hostname or ""
+            return bool(name) and name == ours.rstrip(".")
         except ValueError:
             return False
 
