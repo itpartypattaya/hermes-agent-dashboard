@@ -26,10 +26,9 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
-from .common import esc, fmt_age, home, message_lines, parse_ts, primary, read_json, read_text_safe, recorded_id, rows, recall, usage_from
+from .common import esc, fmt_age, home, message_lines, parse_ts, primary, read_json, read_text_safe, recorded_id, rows, recall, today, usage_from
 from .config import Config, current
 from .i18n import _, pl, set_lang
 from .read_yaml import read_yaml
@@ -786,7 +785,7 @@ def build_page(cfg: Config, lang: str, host: dict) -> str:
     counted = {state: 0 for state in STATES}
     for c in conn + plugins + channels + engine + web + skills + stock + candidates:
         counted[c["status"]] += 1
-    asof = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    asof = today().isoformat()
     name = cfg.get("agent.name", "Hermes")
     o = [render.head(cfg, f'{name} — {_("capability map")}', lang, base="connectors"),
          render.rail(cfg, lang, "", host["dot"], host["gwt"], host["sync"], host["sha"], host["commit"], current_page="connectors"),

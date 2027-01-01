@@ -120,10 +120,9 @@ def watchdog_state(jid: str) -> tuple[str, str, str]:
 
 
 def file_git_date(rel: str) -> str:
-    if out := sysinfo.git("log", "-1", "--format=%cs", "--", rel):
-        return out
     p = home() / rel
-    return datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d") if p.is_file() else "—"
+    at = sysinfo.git("log", "-1", "--no-show-signature", "--format=%ct", "--", rel) or (p.stat().st_mtime if p.is_file() else None)
+    return datetime.fromtimestamp(float(at), tz()).strftime("%Y-%m-%d") if at else "—"
 
 
 def evals_count(rel: str) -> int:
