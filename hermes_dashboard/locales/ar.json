@@ -1943,6 +1943,7 @@
   "The order is written in the settings of the dashboard, not read from the agent.": "هذا الترتيب مكتوب في إعدادات لوحة المعلومات، وليس مقروءًا من الوكيل.",
   "There is no reserve: when this model fails, the speech stays without a text.": "لا يوجد احتياطي: عندما يفشل هذا النموذج يبقى الكلام بلا نص.",
   "Who answers is not known: the log could not be read.": "لا يُعرف من يرد: تعذّرت قراءة السجل.",
+  "Who answers is not known: there is no log of the agent, or it is empty.": "لا يُعرف من يرد: لا يوجد سجل للوكيل أو أنه فارغ.",
   "goes first": "الأول في الترتيب",
   "recognised": "تم التعرّف",
   "refused {t}": "رفض {t}",

@@ -1943,6 +1943,7 @@
   "The order is written in the settings of the dashboard, not read from the agent.": "Die Reihenfolge steht in den Einstellungen des Dashboards und wird nicht vom Agenten gelesen.",
   "There is no reserve: when this model fails, the speech stays without a text.": "Es gibt keine Reserve: Fällt dieses Modell aus, bleibt die Sprache ohne Text.",
   "Who answers is not known: the log could not be read.": "Wer antwortet, ist nicht bekannt: Das Log konnte nicht gelesen werden.",
+  "Who answers is not known: there is no log of the agent, or it is empty.": "Wer antwortet, ist nicht bekannt: Ein Log des Agenten gibt es nicht, oder es ist leer.",
   "goes first": "kommt zuerst",
   "recognised": "erkannt",
   "refused {t}": "abgelehnt {t}",

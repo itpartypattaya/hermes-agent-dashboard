@@ -9,6 +9,7 @@ import sys
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
@@ -211,9 +212,32 @@ class WhoDidIt(Speech):
         self.assertNotIn("answered last", shown)
 
     def test_no_log_is_not_a_zero(self):
-        shown = self.rows()
-        self.assertNotRegex(" ".join(shown), r"\b0\b")
-        self.assertIn("the log could not be read", text(self.html()))
+        """A new agent, or logs that were cleaned away: nobody has answered yet, and nothing is broken."""
+        for what in ("no folder", "no file", "an empty file"):
+            if what == "no folder":
+                (self.home / "logs").rmdir()
+            elif what == "no file":
+                (self.home / "logs").mkdir()
+            else:
+                self.log()
+            with self.subTest(what):
+                self.assertNotRegex(" ".join(self.rows()), r"\b0\b")
+                self.assertIn("there is no log of the agent, or it is empty", text(self.html()))
+                self.assertNotIn("could not be read", text(self.html()))
+
+    def test_a_log_that_is_closed_is_not_called_empty(self):
+        """Also where only an older file of it is: half of the answers would look like all of them."""
+        real = Path.open
+        for closed in ("agent.log", "agent.log.1"):
+            self.log((1, "my-chain: wrote openai (x)"))
+
+            def refuse(path, *a, **kw):
+                if path.name == closed:
+                    raise PermissionError(13, "closed", str(path))
+                return real(path, *a, **kw)
+            with self.subTest(closed), mock.patch.object(Path, "open", refuse):
+                self.assertNotRegex(" ".join(self.rows()), r"\b[01] recognised")
+                self.assertIn("the log could not be read", text(self.html()))
 
     def test_what_somebody_wrote_in_a_chat_is_not_a_record_of_the_chain(self):
         self.log((1, "user said: my-chain: wrote tinyasr (x)"), module="gateway.run")

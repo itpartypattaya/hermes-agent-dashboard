@@ -115,7 +115,7 @@ def _by_core(first: str):
 
 def _read_log(read, names: list[str] | None) -> dict | None:
     """{"since", "count": {name: answers}, "refused": {name: (when, why)}, "last": (name, when), "nobody": times, "gone": answers of who is
-    not in the chain, "stood_in": failures nobody knows whose, after which Whisper answered}; None = there is no log to read. Without `names` everybody who has answered is counted. "refused" is only who has not
+    not in the chain, "stood_in": failures nobody knows whose, after which Whisper answered}; None = the log could not be read, and without a "since" there is none or it is empty. Without `names` everybody who has answered is counted. "refused" is only who has not
     answered since. What came later is told by the order of the lines: several fit into a second."""
     since = None
     out: dict = {"count": dict.fromkeys(names or (), 0), "refused": {}, "last": None, "nobody": 0, "gone": 0, "stood_in": 0}
@@ -148,7 +148,7 @@ def _read_log(read, names: list[str] | None) -> dict | None:
             continue
         except OSError:                 # half of the answers would look like all of them
             return None
-    return {**out, "since": since} if since else None
+    return {**out, "since": since}
 
 
 def collect(cfg: Config) -> list[dict]:
@@ -220,7 +220,9 @@ def _foot(chain: dict) -> list[str]:
     elif not chain["steps"]:
         said.append(_("The chain in config.yaml is empty."))
     log = chain["log"]
-    if log:
+    if log and not log["since"]:
+        said.append(_("Who answers is not known: there is no log of the agent, or it is empty."))
+    elif log:
         since = date_fmt(datetime.fromtimestamp(log["since"], tz()))
         if not (log["last"] or log["nobody"] or log["gone"]):
             said.append(_("In the log nothing was recognised since {d}: which model answers is not known.").format(d=since))
