@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 import unittest
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -21,7 +21,7 @@ sys.path[:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
 
 import hermes_words  # noqa: F401 — switches the real `hermes` of this machine off
 import scratch
-from hermes_dashboard import build, config, gen_speech, gen_usage, history, settings
+from hermes_dashboard import build, common, config, gen_speech, gen_usage, history, settings
 from test_other_setups import SetupCase, text
 
 
@@ -158,7 +158,7 @@ class ASlipInAPath(SetupCase):
 class AFileThatCannotBeRead(SetupCase):
     def test_the_history_of_the_overview_is_left_as_it_is(self):
         path = self.home / "cache" / "dashboard-history.csv"
-        days = [(date.today() - timedelta(days=n)).isoformat() for n in range(30, 0, -1)]
+        days = [(common.today() - timedelta(days=n)).isoformat() for n in range(30, 0, -1)]
         kept = "date,facts,input7d,fallback7,sess7\n" + "".join(f"{d},5,10,0,3\n" for d in days)
         path.write_text(kept, encoding="utf-8")
         said = io.StringIO()

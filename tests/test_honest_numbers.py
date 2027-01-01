@@ -245,7 +245,7 @@ class FreshnessTests(HomeCase):
         self.assertIn("in 30 h", card)
 
     def test_an_old_quota_is_not_called_current(self):
-        card = self._quota(age_h=17, reset_in_h=71.1)
+        card = self._quota(age_h=17.01, reset_in_h=71.1)      # not 17: a microsecond less is 16 h
         self.assertNotIn("right now", card)
         self.assertIn("17 h", card, "the page says how old the snapshot is")
         self.assertNotIn("2 d 23 h", card, "the time left is counted from now, not from the snapshot")

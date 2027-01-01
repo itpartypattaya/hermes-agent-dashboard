@@ -201,9 +201,11 @@ class WhatIsNotKnown(YearCase):
 
 class TheShades(YearCase):
     def busy(self, *per_day):
+        """From noon back: counted from this moment, a hundred answers made just after midnight are of two days."""
+        noon = datetime.now(common.tz()).replace(hour=12, minute=0, second=0, microsecond=0).timestamp()
         for d, n in enumerate(per_day, 1):
             for i in range(n):
-                self.answer("a", d + i / 10000)
+                self.answer("a", (self.now - noon) / DAY + d + i / 10000)
         self.record()
 
     def shade(self) -> dict:
@@ -251,7 +253,7 @@ class TheShades(YearCase):
 
 class NotByColourAlone(YearCase):
     def test_the_numbers_and_the_months_can_be_read(self):
-        for d in (0, 0.0001, 0.0002, 40):
+        for d in (0, 1e-7, 2e-7, 40):      # milliseconds apart: of one day also just after midnight
             self.answer("a", d)
         self.record()
         page = text(self.card())
