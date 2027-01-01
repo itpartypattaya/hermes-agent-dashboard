@@ -251,6 +251,7 @@
   "Recorded later": "較晚記錄",
   "Remove row": "移除此列",
   "Request rejected: bad or missing CSRF token.": "請求遭拒：CSRF token 無效或遺失。",
+  "This page does not open at {host}: it does not know this address, and a foreign site could get at the settings that way. If the address is yours, write the full address of this page into dashboard.json on the server, for example: {line}": "此頁面無法透過 {host} 開啟：它不認識這個位址，別人的網站可能藉此接觸到設定。如果這是你的位址，請把本頁面的完整位址寫入伺服器上的 dashboard.json，例如：{line}",
   "Reserve #{i} in the switch-over chain when the previous model fails.": "備用順序中的第 {i} 個，前一個模型失敗時接手。",
   "Routing and fallback policy": "路由與備用規則",
   "Rules card bullets": "規則卡片的項目",

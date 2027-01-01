@@ -14,6 +14,7 @@ cache/, rebuild now, show the last build log.
 Security model:
   • binds to 127.0.0.1 only; expose it through the same reverse-proxy location
     that already protects the dashboard with basic-auth (examples/nginx.conf);
+  • it answers only under an address it knows, so that no foreign site can make itself its page (DNS rebinding);
   • every POST needs the CSRF token minted at start-up and a same-host Origin;
   • only paths declared in the schema are written — an unknown form field is
     ignored, so a stray name cannot inject a key into dashboard.json — and only
@@ -56,6 +57,7 @@ from .settings_schema import BUDGET_HELP, PAY_WAYS, SCHEMA
 
 MAX_UPLOAD = 5 * 1024 * 1024
 LOCK_WAIT_S = 5
+USUAL_PORTS = (80, 443)     # a browser leaves them out of Host
 from .collectors.anthropic_cost import CSV_SUFFIX as CSV_NAME   # one convention, one place
 KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ENV_LINE_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
@@ -1075,6 +1077,33 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _known_address(self) -> bool:
+        """A foreign site can point its own name at 127.0.0.1, and the browser then takes this page for one of that site: it may read the
+        token and save. Only Host tells: a script cannot change it, while it may send any X-Forwarded-Host. Such a browser comes straight
+        to the port of this page, or of a tunnel to it, and a port that is not a usual one stands in Host. A name without one was passed
+        on by a proxy, which is where the password is asked. An address of numbers belongs to nobody's DNS."""
+        host = self.headers.get("Host")
+        if host is None:                # no browser
+            return True
+        try:
+            asked = urlparse("//" + host)
+            name, port = (asked.hostname or "").rstrip(".").lower(), asked.port
+            if name == "localhost" or ":" in name or re.fullmatch(r"[0-9.]+", name):
+                return True
+            if name and port in (None, *USUAL_PORTS) and self.server.server_address[1] not in USUAL_PORTS:
+                return True
+            self.state.sync()           # the owner may have just written it there
+            return bool(name) and name == urlparse(str(self.state.cfg.get("paths.settings_url", ""))).hostname
+        except ValueError:
+            return False
+
+    def _refuse_address(self):
+        host = self.headers.get("Host")
+        line = f'"paths": {{"settings_url": "{"https" if self._https_request() else "http"}://{host}/"}}'
+        return self._send(_("This page does not open at {host}: it does not know this address, and a foreign site could get at the settings that way. "
+                            "If the address is yours, write the full address of this page into dashboard.json on the server, for example: {line}").format(host=host, line=line),
+                          403, "text/plain; charset=utf-8")
+
     def _same_host(self) -> bool:
         origin = self.headers.get("Origin") or self.headers.get("Referer") or ""
         host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
@@ -1130,6 +1159,8 @@ class Handler(BaseHTTPRequestHandler):
     def _do_get_locked(self, path):
         lang = self._lang()
         set_lang(lang, allowed=self.state.cfg.languages, default=self.state.cfg.default_lang)
+        if not self._known_address():
+            return self._refuse_address()
         if path.endswith("/log"):
             return self._send(self.state.build_log or _("no build yet"), ctype="text/plain; charset=utf-8")
         if path.endswith("/health"):
@@ -1172,6 +1203,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             for k, v in parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True).items():
                 fields[k] = v[-1]          # checkbox: hidden "0" first, checked "1" wins
+        if not self._known_address():
+            set_lang(self._lang(), allowed=self.state.cfg.languages, default=self.state.cfg.default_lang)
+            return self._refuse_address()
         if not hmac.compare_digest(fields.get("_csrf", ""), self.state.token) or not self._same_host():
             return self._send(_("Request rejected: bad or missing CSRF token."), 403, "text/plain; charset=utf-8")
         lang = set_lang(fields.get("lang") or self._lang(),

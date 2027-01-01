@@ -251,6 +251,7 @@
   "Recorded later": "Enregistré plus tard",
   "Remove row": "Supprimer la ligne",
   "Request rejected: bad or missing CSRF token.": "Requête refusée : jeton CSRF incorrect ou absent.",
+  "This page does not open at {host}: it does not know this address, and a foreign site could get at the settings that way. If the address is yours, write the full address of this page into dashboard.json on the server, for example: {line}": "Cette page ne s’ouvre pas à l’adresse {host} : elle ne la connaît pas, et un site étranger pourrait accéder ainsi aux réglages. Si cette adresse est la vôtre, inscrivez l’adresse complète de cette page dans dashboard.json sur le serveur, par exemple : {line}",
   "Reserve #{i} in the switch-over chain when the previous model fails.": "Secours n° {i} dans la chaîne de relais, quand le modèle précédent échoue.",
   "Routing and fallback policy": "Règles de routage et de secours",
   "Rules card bullets": "Points de la carte des règles",

@@ -251,6 +251,7 @@
   "Recorded later": "後に記録",
   "Remove row": "行を削除",
   "Request rejected: bad or missing CSRF token.": "CSRF トークンが無効か、指定されていないため、リクエストを拒否しました。",
+  "This page does not open at {host}: it does not know this address, and a foreign site could get at the settings that way. If the address is yours, write the full address of this page into dashboard.json on the server, for example: {line}": "このページは {host} では開けません。登録されていないアドレスで、他人のサイトがこの方法で設定に触れるおそれがあるためです。ご自身のアドレスであれば、このページの完全なアドレスをサーバー上の dashboard.json に書いてください。例：{line}",
   "Reserve #{i} in the switch-over chain when the previous model fails.": "切り替え順の予備 {i} 番。前のモデルが応答できないときに使います。",
   "Routing and fallback policy": "ルーティングと予備のルール",
   "Rules card bullets": "ルールカードの項目",

@@ -364,7 +364,12 @@ exported wins), so the same numbers reach the dashboard and any alert cron of yo
 only plain numbers are taken from the browser, not into names the shell itself uses (`PATH`, `HOME`…), because the file
 is executed by whatever `source`s it.
 
-Safety: every POST needs the CSRF token minted at start-up and a same-host Origin;
+Safety: the page opens **only at an address it knows**, otherwise a foreign site open in a browser on the same machine could pass itself
+off as it (DNS rebinding). Known are `localhost`, any IP address, and a name without a port: that is how the web server of `examples/nginx.conf`
+passes yours on, so there is nothing to set. If you open it at a name with a port (`http://nas.lan:8648/`, or a proxy on an
+unusual port), the page answers `403` and says what to write: its full address into `paths.settings_url` of `dashboard.json`.
+
+Every POST needs the CSRF token minted at start-up and a same-host Origin;
 **only paths declared in the form schema are written**, so an unknown field name cannot
 inject a key; numbers are validated (a typo is rejected, not silently stored as `0`);
 `dashboard.json` and `budgets.env` are backed up before they are replaced; "rebuild" spawns
