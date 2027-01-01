@@ -7,16 +7,21 @@ times as asked three times, and schedules as cron code nobody but a developer re
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 
 import hermes_words as hw
 from test_other_setups import DAY, HOUR, SetupCase, text  # noqa: E402
 
-from hermes_dashboard import build, gen_banner, gen_connectors, gen_cron, i18n  # noqa: E402
+from hermes_dashboard import build, gen_banner, gen_config, gen_connectors, gen_cron, gen_security, history, i18n  # noqa: E402
 
 
 class WhoAnswers(SetupCase):
@@ -149,6 +154,77 @@ class ScheduleInWords(unittest.TestCase):
         self.assertEqual((self.said("17 * * * *"), self.said("0 22 * * 1,4")), ("каждый час в :17", "пн, чт 22:00"))
         i18n.set_lang("zh")
         self.assertNotRegex(self.said("17 * * * *") + self.said("0 22 * * 1,4"), "[A-Za-z*]")
+
+
+class ADateIsTheOwnersDate(SetupCase):
+    """A server lives by UTC, its owner does not: seven hours east of it the page named yesterday until the morning.
+
+    The two zones are 26 hours apart, so at any moment and on any machine one of them has another date than UTC and the machine."""
+
+    def owners(self):
+        for hours in (14, -12):
+            self.use({"timezone": {"offset_hours": hours}})
+            yield timezone(timedelta(hours=hours))
+
+    def committed(self):
+        """Signed, and the owner has git show signatures: what it says of them stands before the answer."""
+        self.yaml('{"model": "x"}')        # JSON is YAML too, and not every Python has a library for the rest
+
+        def git(*args, said=""):           # in bytes: Windows would end the lines its own way
+            return subprocess.run(["git", "-C", str(self.home), *args], check=True, capture_output=True, input=said.encode()).stdout.decode().strip()
+        git("init", "-q")
+        git("add", "config.yaml")
+        who = f"A <a@example.com> {int(self.now)} +0000"
+        git("update-ref", "HEAD", git("hash-object", "-t", "commit", "-w", "--stdin", said=(
+            f"tree {git('write-tree')}\nauthor {who}\ncommitter {who}\n"
+            "gpgsig -----BEGIN PGP SIGNATURE-----\n \n aaaa\n -----END PGP SIGNATURE-----\n\nfirst\n")))
+        git("config", "log.showSignature", "true")
+
+    def test_the_snapshot_of_the_capability_map(self):
+        host = {"dot": "", "gwt": "", "sync": "", "sha": "", "commit": ""}
+        for zone in self.owners():
+            self.assertIn(f"snapshot <b>{datetime.now(zone):%Y-%m-%d}</b>", gen_connectors.build_page(self.cfg, "en", host))
+
+    def test_the_day_the_numbers_of_the_overview_are_kept_under(self):
+        for zone in self.owners():
+            kept = self.home / "cache" / "dashboard-history.csv"
+            kept.unlink(missing_ok=True)
+            history.update({"facts": 7})
+            self.assertEqual([line.split(",")[0] for line in kept.read_text(encoding="utf-8").splitlines()[1:]], [f"{datetime.now(zone):%Y-%m-%d}"])
+
+    def test_the_day_a_file_without_git_was_changed(self):
+        rules = self.home / "SHIELD.md"
+        rules.write_text("x", encoding="utf-8")
+        os.utime(rules, (self.now, self.now))
+        for zone in self.owners():
+            self.assertEqual(gen_security.file_git_date("SHIELD.md"), f"{datetime.fromtimestamp(self.now, zone):%Y-%m-%d}")
+
+    def test_the_time_of_a_commit(self):
+        """git names it in the zone of who committed, or of the machine."""
+        self.committed()
+        for zone in self.owners():
+            at = datetime.fromtimestamp(int(self.now), zone)
+            self.assertEqual(gen_security.file_git_date("config.yaml"), f"{at:%Y-%m-%d}")
+            with mock.patch.object(gen_config, "HOME", str(self.home)), mock.patch.object(gen_config, "TRUTH_REF", "HEAD"), \
+                    mock.patch.object(gen_config, "read_yaml", json.loads):
+                self.assertRegex(gen_config.load_truth()[1], rf"^[0-9a-f]{{4,}} · {at:%Y-%m-%d %H:%M}$")
+
+    def test_the_config_tab_where_the_settings_name_the_zone_only(self):
+        """A program of its own makes it and reads the settings anew; the offset the build finds for the name is not in them."""
+        self.committed()
+        (self.home / "hermes-agent" / "hermes_cli").mkdir(parents=True)
+        (self.home / "hermes-agent" / "hermes_cli" / "config.py").write_text("DEFAULT_CONFIG = {'model': ''}\n", encoding="utf-8")
+        (self.home / "hermes-agent" / "yaml.py").write_text("import json\nsafe_load = json.loads\n", encoding="utf-8")
+        given = self.home / "dashboard.json"
+        given.write_text('{"timezone": {"name": "Pacific/Kiritimati"}}', encoding="utf-8")
+        env = {**os.environ, "HERMES_DASHBOARD_CONFIG": str(given), "HERMES_DASHBOARD_TRUTH_REF": "HEAD", "PYTHONIOENCODING": "utf-8"}
+        made = subprocess.run([sys.executable, "-m", "hermes_dashboard.gen_config"], cwd=Path(__file__).resolve().parent.parent, env=env,
+                              capture_output=True, encoding="utf-8")
+        try:
+            at = datetime.fromtimestamp(int(self.now), ZoneInfo("Pacific/Kiritimati"))
+        except ZoneInfoNotFoundError:          # Windows without tzdata: the zone of the machine, and still not UTC
+            at = datetime.fromtimestamp(int(self.now))
+        self.assertRegex(made.stdout, rf"<b>HEAD</b> \([0-9a-f]{{4,}} · {at:%Y-%m-%d %H:%M}\)", made.stderr)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+from . import common
 from .common import is_there
 from .i18n import number
 
@@ -124,7 +125,7 @@ def _badge(key: str, today_v: float, old_v: float) -> str:
 def update(values: dict) -> dict[str, tuple]:
     """Record today's values, return {field: (today, a week ago)}: numbers, which every language writes its own way."""
     rows = _load()
-    today = date.today().isoformat()
+    today = common.today().isoformat()
     if rows is None:
         print(f"[history] {_hist_path()} cannot be read and is left as it is", file=sys.stderr)
         rows = []

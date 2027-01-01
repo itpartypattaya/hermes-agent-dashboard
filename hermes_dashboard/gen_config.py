@@ -25,7 +25,9 @@ import re
 import subprocess
 import tempfile
 import sys
+from datetime import datetime
 
+from .common import fill_zone, tz
 from .config import current
 from .i18n import _, lang
 from .read_yaml import read_yaml
@@ -142,8 +144,11 @@ def load_truth() -> tuple[dict | None, str]:
         data = read_yaml(out)
     except Exception as e:  # noqa: BLE001
         return None, f"{TRUTH_REF} " + _("did not parse") + f": {e}"
-    rc2, meta = git("log", "-1", "--format=%h · %cd", "--date=format-local:%Y-%m-%d %H:%M", TRUTH_REF)
-    return (data if isinstance(data, dict) else None), (meta.strip() if rc2 == 0 else TRUTH_REF)
+    rc2, meta = git("log", "-1", "--no-show-signature", "--format=%h %ct", TRUTH_REF)
+    if rc2 == 0:
+        sha, at = meta.split()
+        meta = f"{sha} · {datetime.fromtimestamp(int(at), tz()):%Y-%m-%d %H:%M}"
+    return (data if isinstance(data, dict) else None), (meta if rc2 == 0 else TRUTH_REF)
 
 
 def flatten(node, prefix: str = "") -> dict:
@@ -632,6 +637,7 @@ def coverage_report(rows: list[dict], index: dict, globs: list) -> str:
 def main() -> None:
     from .i18n import set_lang
     set_lang(os.environ.get("HERMES_DASHBOARD_LANG", _cfg.default_lang))
+    fill_zone(_cfg)
     defaults = load_defaults()
     live = load_live()
     truth, truth_meta = load_truth()
