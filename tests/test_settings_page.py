@@ -624,6 +624,110 @@ class ARealBrowser(Case):
         self.assertEqual(self.saved(), {"agent": {"name": "New"}})
 
 
+class WhoseNameIsIt(Case):
+    """DNS rebinding: a foreign site points its own name at 127.0.0.1, and for the browser the settings page is a page of that site.
+    A script can send any X-Forwarded-Host it likes, but not another Host, and the port it came to stands in that."""
+    def setUp(self):
+        super().setUp()
+        self.open({"agent": {"name": "Ours"}})
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), type("Quiet", (settings.Handler,), {"state": self.st, "log_message": lambda *a: None,
+                                                                                              "_host_info": lambda self: HOST}))
+        self.port = self.srv.server_port
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def ask(self, host, path="/", form=None, **headers) -> tuple[int, str]:
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        body = urlencode({"_csrf": self.st.token, "action": "save_settings", **form}) if form else None
+        conn.putrequest("POST" if form else "GET", path, skip_host=True)
+        for name, value in {"Host": host, **headers, **({"Content-Type": "application/x-www-form-urlencoded", "Content-Length": str(len(body))} if form else {})}.items():
+            if value is not None:
+                conn.putheader(name.replace("_", "-"), value)
+        conn.endheaders(body.encode() if form else None)
+        answer = conn.getresponse()
+        said = answer.read().decode("utf-8")
+        conn.close()
+        return answer.status, said
+
+    def assertOpen(self, host, name, origin=None, **headers):
+        """The page is shown there, and a form of it is saved."""
+        status, page = self.ask(host, **headers)
+        self.assertEqual(status, 200, host)
+        self.assertIn(self.st.token, page)
+        self.assertEqual(self.ask(host, form={"agent.name": name}, Origin=origin or f"http://{host}", **headers)[0], 303, host)
+        self.assertEqual(self.saved()["agent"]["name"], name, host)
+
+    def assertClosed(self, host, **headers):
+        before = self.path.read_text(encoding="utf-8")
+        for path in ("/", "/log", "/health"):
+            status, said = self.ask(host, path, **headers)
+            self.assertEqual(status, 403, (host, path))
+            self.assertNotIn(self.st.token, said)
+            self.assertNotIn("Ours", said)
+        self.assertEqual(self.ask(host, form={"agent.name": "Evil"}, Origin=f"http://{host}", **headers)[0], 403, host)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), before)
+
+    def test_a_foreign_name_gets_neither_the_page_nor_a_save(self):
+        for name in ("evil.example", "localhost.evil.example", "127.0.0.1.evil.example", "evil.example.", "EVIL.example"):
+            self.assertClosed(f"{name}:{self.port}")
+
+    def test_what_a_script_can_add_by_itself_does_not_help_it(self):
+        for said in ("localhost", "127.0.0.1", "evil.example"):
+            self.assertClosed(f"evil.example:{self.port}", X_Forwarded_Host=said, X_Forwarded_Proto="https")
+
+    def test_a_name_with_another_port_is_foreign_too(self):
+        """The page seen through a tunnel: the browser goes to the port of the tunnel."""
+        self.assertClosed("evil.example:9000")
+        self.assertClosed("evil.example:x")
+
+    def test_the_machine_itself(self):
+        for n, name in enumerate(("127.0.0.1", "localhost", "[::1]", "LOCALHOST")):
+            self.assertOpen(f"{name}:{self.port}", f"N{n}")
+            self.assertOpen(f"{name}:9000", f"T{n}")
+
+    def test_an_address_of_numbers_cannot_be_rebound(self):
+        self.assertOpen(f"192.168.1.5:{self.port}", "LAN")
+        self.assertOpen(f"[fd7a::5]:{self.port}", "Tailnet")
+
+    def test_behind_nginx_as_in_the_example_nothing_has_to_be_set(self):
+        example = (Path(__file__).resolve().parent.parent / "examples" / "nginx.conf").read_text(encoding="utf-8")
+        self.assertRegex(example, r"proxy_set_header Host \$host;")
+        self.assertOpen("bot.example.com", "A", "https://bot.example.com", X_Forwarded_Host="bot.example.com", X_Forwarded_Proto="https")
+        self.assertOpen("bot.example.com", "B", "https://bot.example.com")                                      # Caddy
+        self.assertOpen("bot.example.com:443", "C", "https://bot.example.com")                                  # $host:$server_port
+        self.assertOpen(f"127.0.0.1:{self.port}", "D", "https://bot.example.com", X_Forwarded_Host="bot.example.com")   # nginx that was not told a Host
+
+    def test_a_page_that_listens_on_the_usual_port_has_no_proxy_to_believe(self):
+        with mock.patch.object(self.srv, "server_address", ("127.0.0.1", 80)):
+            self.assertClosed("evil.example")
+            self.assertOpen("localhost", "Still")
+
+    def test_a_probe_that_gives_no_name_is_answered(self):
+        """HTTP/1.0 of a balancer. A browser always gives one."""
+        self.assertEqual(self.ask(None, "/health")[0], 200)
+
+    def test_the_owner_is_told_what_to_write_and_it_works_at_once(self):
+        for n, name in enumerate((f"nas.lan:{self.port}", f"nas.home.:{self.port}")):      # the dot of a full name belongs to it
+            status, said = self.ask(name)
+            self.assertEqual(status, 403)
+            address = re.search(r'"settings_url": "([^"]+)"', said)[1]
+            self.path.write_text(json.dumps({"agent": {"name": "Ours"}, "paths": {"settings_url": address}}), encoding="utf-8")
+            self.assertOpen(name, f"Mine {n}")
+        self.assertClosed(f"evil.example:{self.port}")
+
+    def test_it_is_told_in_the_language_of_the_dashboard(self):
+        told = set()
+        for lang in i18n.available():
+            self.open({"agent": {"name": "Ours"}, "i18n": {"default": lang, "languages": [lang]}}, lang)
+            self.srv.RequestHandlerClass.state = self.st
+            said = self.ask(f"nas.lan:{self.port}")[1]
+            self.assertIn(f"nas.lan:{self.port}", said, lang)
+            self.assertIn('"settings_url"', said, lang)
+            told.add(said)
+        self.assertEqual(len(told), len(i18n.available()))
+
+
 class InEveryLanguage(Case):
     def test_the_words_are_there(self):
         self.answer("stepfun", "step-9", None, calls=4)

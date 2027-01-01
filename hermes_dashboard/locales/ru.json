@@ -321,6 +321,7 @@
   "Recorded later": "Записан позже",
   "Remove row": "Удалить строку",
   "Request rejected: bad or missing CSRF token.": "Запрос отклонён: неверный или отсутствующий CSRF-токен.",
+  "This page does not open at {host}: it does not know this address, and a foreign site could get at the settings that way. If the address is yours, write the full address of this page into dashboard.json on the server, for example: {line}": "По адресу {host} эта страница не открывается: она его не знает, а чужой сайт мог бы так добраться до настроек. Если адрес твой, впиши полный адрес этой страницы в dashboard.json на сервере, например: {line}",
   "Requests by chat · 30 days": "Обращения по чатам · 30 дней",
   "Requests · 30d": "Запросов · 30д",
   "Requests · 7d": "Запросов · 7д",

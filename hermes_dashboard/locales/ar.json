@@ -251,6 +251,7 @@
   "Recorded later": "سُجّلت لاحقًا",
   "Remove row": "إزالة الصف",
   "Request rejected: bad or missing CSRF token.": "رُفض الطلب: رمز CSRF غير صحيح أو مفقود.",
+  "This page does not open at {host}: it does not know this address, and a foreign site could get at the settings that way. If the address is yours, write the full address of this page into dashboard.json on the server, for example: {line}": "لا تُفتح هذه الصفحة على العنوان {host}: فهي لا تعرفه، وقد يصل موقع غريب إلى الإعدادات بهذه الطريقة. إن كان العنوان لك فاكتب العنوان الكامل لهذه الصفحة في dashboard.json على الخادم، مثلًا: {line}",
   "Reserve #{i} in the switch-over chain when the previous model fails.": "الاحتياطي رقم {i} في سلسلة التحويل عندما يفشل النموذج السابق.",
   "Routing and fallback policy": "سياسة التوجيه والاحتياطي",
   "Rules card bullets": "نقاط بطاقة القواعد",
