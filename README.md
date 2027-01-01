@@ -360,7 +360,7 @@ equal to the defaults are not written down, so the dashboard goes on finding the
 exported wins), so the same numbers reach the dashboard and any alert cron of yours that `source`s the file. They are
 **reference points, not limits**. `dashboard.json` is the source for the weekly bar and the subscription price;
 `CODEX_WEEKLY_INPUT_BUDGET` / `CODEX_SUB_USD_MO` fill in only while the config number is `0`;
-`HERMES_DASHBOARD_QUOTA_ALERT_PCT` is read by the quota collector's `--alert` mode. Saving rewrites only the values, and
+`HERMES_DASHBOARD_QUOTA_ALERT_PCT` is read by the quota collector's `--alert` mode. Saving rewrites only the lines you changed, and
 only plain numbers are taken from the browser, not into names the shell itself uses (`PATH`, `HOME`…), because the file
 is executed by whatever `source`s it.
 

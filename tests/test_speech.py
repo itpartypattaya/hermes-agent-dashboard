@@ -399,6 +399,10 @@ class InsideHermes(Speech):
         self.assertEqual(self.cfg.get("usage.stt_log_regex"), "wrote")
         self.assertEqual(self.cfg.get("agent.name"), "Bot", "nothing else is taken from that file")
 
+    def test_a_file_saved_by_notepad(self):
+        self.load(None, "\ufeff" + json.dumps({"speech": {"chains": [AnOrderWrittenByHand.VIDEO]}}))
+        self.assertIn("Sound of a video", text(self.html()))
+
     def test_its_own_come_first(self):
         self.load({"speech": {"chains": [{"title": "Mine", "from": "stt"}]}}, json.dumps({"speech": {"chains": [AnOrderWrittenByHand.VIDEO]}}))
         self.assertIn("Mine", text(self.html()))

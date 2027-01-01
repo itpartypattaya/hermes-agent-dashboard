@@ -5,6 +5,7 @@ changed, and the assertions are about the file on the disk.
 """
 from __future__ import annotations
 
+import html as html_lib
 import http.client
 import io
 import json
@@ -196,6 +197,71 @@ class NothingIsLost(Case):
                      "paths.out_dir", "memory_map.plugin_dir"):
             self.assertNotIn(f'name="{name}"', self.html, name)
             self.assertEqual(self.save({name: "7"}), self.RICH, name)
+
+
+class FilesEditedByHand(Case):
+    BUDGETS = """# mine: "quotes' and a # inside
+A_LIMIT=100   # tokens, "a week
+B_LIMIT = 5\t# after a tab
+NOTE="a#b"
+BOTH="a # b" # and a remark
+SINGLE='it is # one'  # it's a remark
+QUOTED="say \\"x # y\\""
+ESCAPED=a\\ #b
+URL=https://x.invalid/p#frag
+COLOUR=#ff0000
+EMPTY=
+NOTHING=   # only a remark
+SPACES=7    
+OPEN="first # line
+second # line"
+export SHARED=3 # as it is
+LAST=9 #
+"""
+
+    def budgets(self, form: dict) -> str:
+        path = self.st.budgets_path()
+        path.write_text(self.BUDGETS, encoding="utf-8")
+        self.assertIsNone(self.st.save_budgets(form))
+        return path.read_text(encoding="utf-8")
+
+    def sent(self) -> dict:
+        """Every field of the budget form, as the page shows them."""
+        fields = re.findall(r'<input[^>]* name="(budget\.[^"]+)"[^>]*>', self.look_html())
+        self.assertIn("budget.NOTE", fields)
+        return {name: html_lib.unescape(re.search(rf'<input[^>]* name="{re.escape(name)}"[^>]*>', self.html)[0].partition(' value="')[2].partition('"')[0]) for name in fields}
+
+    def look_html(self) -> str:
+        self.look()
+        return self.html
+
+    def test_a_save_changes_only_the_line_that_was_changed(self):
+        self.open({})
+        self.budgets({})
+        form = self.sent()
+        self.assertEqual(self.budgets(form), self.BUDGETS, "nothing was changed in the form")
+        self.assertEqual(self.budgets({**form, "budget.A_LIMIT": "250"}), self.BUDGETS.replace("A_LIMIT=100 ", "A_LIMIT=250 "))
+        self.assertEqual(self.budgets({**form, "budget.BOTH": "3"}), self.BUDGETS.replace('BOTH="a # b" ', "BOTH=3 "))
+        self.assertEqual(self.budgets({**form, "budget.NOTHING": "4"}), self.BUDGETS.replace("NOTHING= ", "NOTHING=4 "))
+
+    def test_the_page_shows_the_value_the_shell_would_read(self):
+        self.open({})
+        self.budgets({})
+        form = self.sent()
+        for name, value in (("A_LIMIT", "100"), ("B_LIMIT", "5"), ("NOTE", '"a#b"'), ("BOTH", '"a # b"'), ("SINGLE", "'it is # one'"), ("ESCAPED", "a\\ #b"),
+                            ("QUOTED", '"say \\"x # y\\""'), ("URL", "https://x.invalid/p#frag"), ("COLOUR", "#ff0000"), ("NOTHING", ""), ("SPACES", "7"), ("LAST", "9")):
+            self.assertEqual(form["budget." + name], value, name)
+        self.assertIn("after a tab", self.words)
+
+    def test_settings_saved_by_notepad_are_read_and_not_lost(self):
+        """Windows writes a mark before the text (BOM), which JSON does not know."""
+        self.open({})
+        self.path.write_bytes(b"\xef\xbb\xbf" + '{"agent": {"name": "Бот"}, "future": 1}\r\n'.encode())
+        self.assertEqual(config.load_config(str(self.path)).get("agent.name"), "Бот")
+        form = self.look().sent()
+        self.assertEqual(form["agent.name"], "Бот", "also where the page was open before")
+        self.assertIn('rows="18" aria-label="dashboard.json">\n{&quot;agent', self.html, "the editor of the whole file sends back what it shows")
+        self.assertEqual(self.save({**form, "agent.name": "Новый"}), {"agent": {"name": "Новый"}, "future": 1})
 
 
 class OnlyWhatIsNeeded(Case):
