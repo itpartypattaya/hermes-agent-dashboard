@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.24.3 — 2027-01-01
+
+- **The settings page opens only at an address it knows.** Who ran it on the computer with the browser could be reached through it by a foreign site: with a trick of DNS the browser took the page for one
+  of that site, which could read `dashboard.json` and save another one (not the paths and programs: those cannot be changed from a browser). Behind a web server with a password this did not work.
+  **Nothing to do** behind the nginx of `examples/nginx.conf`, at `localhost` and at an IP address. Who opens the page at a name with a port (`http://nas.lan:8648/`, or a proxy on an unusual port that passes the port on) gets a `403`
+  that says what to write into `paths.settings_url`.
+- **Saving `budgets.env` changes only the lines you changed.** A value with a `#` in it was damaged by any save: `NOTE="a#b"` became `NOTE="a   #b"`. Now a `#` begins a comment where it does so for the shell, after a space and outside of quotes.
+- `dashboard.json` saved by Notepad of Windows, with a mark before the text (BOM), is read. The build ended with an error.
+- The card of speech recognition no longer says that the log could not be read where there is none yet, or an empty one.
+- For those who run the tests: the 47 tests of speech recognition are no longer skipped in CI, which runs everything without a YAML library and once more with one. And a test of a large `state.db` no longer fails when midnight UTC falls into it.
+
 ## v0.24.2 — 2027-01-01
 
 **The dates on the pages are those of the owner.** With an owner who lives by another clock than the server, four of them could be a day off for some hours: far east of it at night and in the morning, west of it in the evening.
