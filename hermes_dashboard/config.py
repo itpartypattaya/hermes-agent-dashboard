@@ -522,7 +522,7 @@ def load_config(explicit: str | None = None, may_be_new: bool = False) -> Config
     data = {}
     if p and not (may_be_new and not os.path.lexists(p)):
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
+            data = json.loads(p.read_text(encoding="utf-8-sig"))        # Notepad puts a mark before the text
         except (OSError, ValueError) as e:
             raise SystemExit(f"hermes-agent-dashboard: cannot read {p}: {e}")
         if not isinstance(data, dict):

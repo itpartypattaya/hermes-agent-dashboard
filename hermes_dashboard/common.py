@@ -1268,7 +1268,7 @@ def yaml_maps(key: str, text: str | None = None) -> list[dict]:
 def read_json(path: Path):
     try:
         import json
-        return json.loads(read_text_safe(path, "null"))
+        return json.loads(read_text_safe(path, "null").lstrip("\ufeff"))
     except (OSError, ValueError):
         return None
 
